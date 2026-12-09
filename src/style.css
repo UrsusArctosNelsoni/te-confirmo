@@ -814,3 +814,19 @@ button svg {
 .scroll details small {
   overflow-wrap: anywhere;
 }
+
+.profileSetup {max-width: 760px; margin: 8vh auto; padding: 24px;}
+.profileSetup h1 {margin-bottom: .35em; line-height: 1.08;}
+.roleChoices {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1.8rem 0;}
+.roleChoices button {display: grid; align-content: start; justify-items: start; gap: .8rem; text-align: left; padding: 1.5rem; white-space: normal; height: auto;}
+.roleChoices strong {font-size: 1.15rem;}
+.roleChoices span {font-weight: 400; line-height: 1.55;}
+.roleChoices button[aria-pressed=true], .stageNav button[aria-pressed=true] {border-color: #47634b; background: #eaf0e7; color: #25482e;}
+.stageNav {display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.2rem 0 .5rem;}
+.templateInfo blockquote {margin: 1.2rem 0; padding: 1rem; background: #f3f6ef; border-radius: .75rem; line-height: 1.6;}
+@media (max-width: 600px) { .roleChoices {grid-template-columns: 1fr;} .profileSetup {margin: 1rem auto;} }
+
+@media (max-width: 600px) {
+  header:has(.workspaceNav) {flex-wrap: wrap; gap: .5rem;}
+  .workspaceNav {flex-wrap: wrap; gap: .4rem;}
+}

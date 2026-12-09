@@ -1,3 +1,4 @@
+import { selection, stageMessage } from "../src/journey.js";
 import {
   templates,
   details,
@@ -24,39 +25,7 @@ export function checked(result) {
   if (result.error) throw result.error;
   return result.data;
 }
-export function plan(w, now = new Date()) {
-  const start = +now;
-  const deadline = Date.parse(w.deadline + "T23:59:59-06:00");
-  const day = 86400000;
-  const venue = Date.parse(w.date + "T10:00:00-06:00") - 10 * day;
-  if (
-    !Number.isFinite(deadline) ||
-    !Number.isFinite(venue) ||
-    deadline <= start ||
-    w.deadline > w.date
-  )
-    throw Error("Revisa las fechas de la boda y del cierre.");
-  const jobs = [];
-  for (const g of w.guests) {
-    if (g.status === "Declinado") continue;
-    const add = (kind, due) =>
-      jobs.push({
-        wedding: w.id,
-        guest: g.id,
-        phone: g.phone,
-        kind,
-        due: new Date(due).toISOString(),
-      });
-    if (g.status === "Pendiente") {
-      add("invite", start);
-      for (let i = 1; i <= w.rounds; i++)
-        add("reminder" + i, start + ((deadline - start) * i) / (w.rounds + 1));
-    }
-    if (w.directions && (w.link || w.venue))
-      add("directions", Math.max(venue, start));
-  }
-  return jobs;
-}
+export { plan } from "../src/schedule.js";
 export function payload(w, g, kind) {
   const names = JSON.parse(process.env.META_TEMPLATE_NAMES || "[]");
   const when = new Intl.DateTimeFormat("es-MX", {
@@ -107,12 +76,14 @@ export function payload(w, g, kind) {
       (m) => fields[m[1]],
     );
     values.push(details(w));
-  } else if (kind === "directions") {
-    name = process.env.META_DIRECTIONS_TEMPLATE;
-    values = [g.name, w.couple, [w.venue, w.link].filter(Boolean).join(" · ")];
   } else {
-    name = process.env.META_REMINDER_TEMPLATE;
-    values = [g.name, w.couple, String(g.seats), w.deadline];
+    const directions = kind === "directions";
+    const stage = directions ? "reminder" : "followup";
+    const index = selection(w, stage);
+    const configured = directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
+    const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
+    name = JSON.parse(configured || "[]")[index] || (index === 0 ? legacy : undefined);
+    values = stageMessage(w, g, stage).values;
   }
   if (!name) throw Error("Falta una plantilla aprobada.");
   return {

@@ -8,6 +8,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { templates, question, details, invite, mediaFor } from "./model.js";
+import { stages, selection, stageMessage } from "./journey.js";
 import { db } from "./store.js";
 
 const styles = [
@@ -30,9 +31,17 @@ const modeNames = {
   document: "Documento PDF",
 };
 
-export function InvitationPreview({ w, g, media = mediaFor(w) }) {
+export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
   const [answer, setAnswer] = useState(""),
-    [count, setCount] = useState("");
+    [count, setCount] = useState(""),
+    [confirmed, setConfirmed] = useState(null),
+    [busy, setBusy] = useState(false);
+  async function reply(n) {
+    setBusy(true);
+    try {
+      if (!onReply || await onReply(n)) setConfirmed(n);
+    } finally { setBusy(false); }
+  }
   return (
     <div className="chat">
       <div className="chathead">
@@ -88,9 +97,13 @@ export function InvitationPreview({ w, g, media = mediaFor(w) }) {
                 <button
                   key={value}
                   aria-pressed={answer === value}
+                  disabled={busy}
                   onClick={() => {
+                    setConfirmed(null);
                     setAnswer(value);
                     setCount("");
+                    if (value === "No") void reply(0);
+                    else if (g.seats === 1) void reply(1);
                   }}
                 >
                   {value}
@@ -100,30 +113,20 @@ export function InvitationPreview({ w, g, media = mediaFor(w) }) {
           </div>
           {answer && (
             <div role="status" className="replyTrial">
-              {answer === "No" ? (
-                "Asistencia declinada."
-              ) : g.seats === 1 ? (
-                "1 lugar confirmado."
-              ) : (
-                <label>
-                  ¿Cuántos lugares confirmas?
-                  <input
-                    aria-label="Lugares de prueba"
-                    type="number"
-                    min="1"
-                    max={g.seats}
-                    value={count}
-                    placeholder={"1–" + g.seats}
-                    onChange={(e) => setCount(e.target.value)}
-                  />
-                  {count &&
-                    (Number.isInteger(+count) &&
-                    +count >= 1 &&
-                    +count <= g.seats
-                      ? count + " lugar(es) confirmado(s)."
-                      : "Elige entre 1 y " + g.seats + ".")}
-                </label>
-              )}
+              {confirmed === 0 ? "Asistencia declinada."
+                : confirmed > 0 ? <>
+                  <small>Confirmación · {confirmed} de {g.seats}</small>
+                  <p>{stageMessage(w, { ...g, confirmed }, "thanks").body}</p>
+                </> : answer === "Sí" && g.seats > 1 ? <form onSubmit={(e) => {
+                  e.preventDefault(); void reply(Number(count));
+                }}>
+                  <label>¿Cuántos lugares confirmas?
+                    <input aria-label="Lugares de prueba" required type="number" min="1" max={g.seats}
+                      step="1" value={count} placeholder={"1–" + g.seats}
+                      onChange={(e) => setCount(e.target.value)} />
+                  </label><button disabled={busy || !Number.isInteger(+count) || +count < 1 || +count > g.seats}>
+                    Confirmar lugares</button>
+                </form> : null}
             </div>
           )}
         </>
@@ -318,7 +321,8 @@ function Editor({ w, index, save, user, close, Dialog }) {
 }
 
 export default function Gallery({ w, save, user, Dialog }) {
-  const [query, Q] = useState(""),
+  const [stage, setStage] = useState("invite"),
+    [query, Q] = useState(""),
     [group, F] = useState("Todas"),
     [open, O] = useState(null);
   const normalized = (s) =>
@@ -333,11 +337,15 @@ export default function Gallery({ w, save, user, Dialog }) {
         (group === "Todas" || styles[t.index] === group) &&
         normalized(t.name + " " + t.text).includes(normalized(query.trim())),
     );
+  const example = w.guests[0] || { name: "María José", seats: 2 };
+  const stageOptions = (stages[stage].options || []).map(([title], index) => ({
+    title, index, body: stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+  })).filter(({ title, body }) => normalized(title + " " + body).includes(normalized(query.trim())));
   return (
     <section className="catalog">
       <div className="sectionTop">
         <div>
-          <h2>Plantillas de invitación</h2>
+          <h2>Plantillas de mensajes</h2>
           <p>Elige un mensaje y pruébalo con los datos de tus invitados.</p>
         </div>
         <label className="catalogSearch">
@@ -350,6 +358,24 @@ export default function Gallery({ w, save, user, Dialog }) {
           />
         </label>
       </div>
+      <div className="stageNav" aria-label="Etapas del mensaje">
+        {Object.entries(stages).map(([key, item]) => <button key={key}
+          aria-pressed={stage === key} onClick={() => { setStage(key); Q(""); O(null); }}>
+          {item.label}</button>)}
+      </div>
+      <p>{stages[stage].audience}</p>
+      {stage !== "invite" ? <div className="catalogGrid">
+        {stageOptions.map(({ title, index, body }) => {
+          const active = selection(w, stage) === index;
+          return <article key={title}><div className="templateInfo"><div className="sectionTop">
+            <h3>{title}</h3>{active && <small><Check size={14}/> En uso</small>}</div>
+            <blockquote>{body}</blockquote>
+            <button disabled={active} onClick={() => save({ ...w, messageStyles: { ...w.messageStyles, [stage]: index } })}>
+              {active ? "Plantilla seleccionada" : "Usar " + title}</button>
+          </div></article>;
+        })}
+        {!stageOptions.length && <p>No hay plantillas con esa búsqueda.</p>}
+      </div> : <>
       <div className="catalogFilters">
         {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas"].map((c) => (
           <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
@@ -407,6 +433,7 @@ export default function Gallery({ w, save, user, Dialog }) {
         })}
       </div>
       {!matches.length && <p>No hay plantillas con esa búsqueda.</p>}
+      </>}
       {open !== null && (
         <Editor
           w={w}

@@ -36,6 +36,9 @@ import {
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
+import Profile from "./Profile.jsx";
+import { plan } from "./schedule.js";
+import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
 const money = (n) =>
   new Intl.NumberFormat("es-MX", {
@@ -573,7 +576,8 @@ function GuestForm({ g, save, close }) {
   );
 }
 function Messages({ w, save, cloud, notify }) {
-  const [person, P] = useState(w.guests[0]?.id || ""),
+  const [person, P] = useState(w.guests.find((g) => g.status === "Pendiente")?.id || w.guests[0]?.id || ""),
+    [stage, setStage] = useState("invite"),
     [design, D] = useState(w.design),
     [rounds, R] = useState(w.rounds),
     [directions, V] = useState(w.directions),
@@ -581,6 +585,11 @@ function Messages({ w, save, cloud, notify }) {
     [busy, B] = useState(false);
   const g = w.guests.find((x) => x.id === person) || w.guests[0];
   async function pay() {
+    if (!cloud) {
+      if (await save({ ...w, demoCapacity: capacity(w.guests.length) }))
+        notify("Paquete de prueba activo. No se realizó ningún cobro.");
+      return;
+    }
     B(true);
     try {
       const { data } = await db.auth.getSession();
@@ -603,6 +612,16 @@ function Messages({ w, save, cloud, notify }) {
     }
   }
   async function launch() {
+    if (!cloud) {
+      try {
+        if (!(w.demoCapacity >= w.guests.length)) throw Error("Revisa el paquete de prueba primero.");
+        const jobs = plan(w);
+        if (!jobs.length) throw Error("No hay invitaciones elegibles.");
+        if (await save({ ...w, demoScheduled: jobs.length }))
+          notify("Programación de prueba: " + jobs.length + " mensajes. No se realizan envíos.");
+      } catch (e) { notify(e.message); }
+      return;
+    }
     B(true);
     try {
       const { data } = await db.auth.getSession();
@@ -642,7 +661,7 @@ function Messages({ w, save, cloud, notify }) {
           </select>
         </label>
         <label>
-          Recordatorios antes del cierre
+          Seguimientos antes del cierre
           <select value={rounds} onChange={(e) => R(+e.target.value)}>
             {[0, 1, 2, 3].map((x) => (
               <option key={x}>{x}</option>
@@ -655,7 +674,7 @@ function Messages({ w, save, cloud, notify }) {
             checked={directions}
             onChange={(e) => V(e.target.checked)}
           />{" "}
-          Enviar indicaciones a confirmados
+          Enviar recordatorio con indicaciones a confirmados
         </label>
         <button onClick={() => save({ ...w, design, rounds, directions })}>
           Guardar configuración
@@ -664,10 +683,8 @@ function Messages({ w, save, cloud, notify }) {
         <small>
           {cloud
             ? "Los envíos usan la última configuración guardada."
-            : "Modo demo · Los mensajes se pueden previsualizar en este dispositivo."}
+            : "Demo local · Los cobros y envíos se simulan en este dispositivo."}
         </small>
-        {cloud && (
-          <>
             <button disabled={busy || !g} onClick={pay}>
               Revisar paquete de {capacity(w.guests.length)} invitaciones
             </button>
@@ -694,8 +711,6 @@ function Messages({ w, save, cloud, notify }) {
             >
               <Send size={15} /> Programar envíos
             </button>
-          </>
-        )}
       </div>
       <div className="panel">
         <label>
@@ -713,11 +728,22 @@ function Messages({ w, save, cloud, notify }) {
             ))}
           </select>
         </label>
-        <InvitationPreview
-          key={person + ":" + design}
-          w={{ ...w, design }}
-          g={g}
-        />
+        <label>Etapa del mensaje
+          <select value={stage} onChange={(e) => setStage(e.target.value)}>
+            {Object.entries(stages).map(([key, item]) => <option value={key} key={key}>{item.label}</option>)}
+          </select>
+        </label>
+        {stage === "invite" ? <>
+          <small>{cloud ? "Simula una respuesta sin modificar la lista real." : "Responde como invitado para actualizar la lista de esta demo."}</small>
+          <InvitationPreview key={g?.id + ":" + design} w={{ ...w, design }} g={g}
+            onReply={!cloud && g ? async (confirmed) => save({ ...w,
+              guests: w.guests.map((guest) => guest.id === g.id ? { ...guest, confirmed,
+                status: confirmed ? "Confirmado" : "Declinado", awaitingCount: false } : guest),
+            }) : undefined}/>
+        </> : g ? <div className="chat"><div className="chathead"><Flower2/> Te Confirmo <small>Vista previa</small></div>
+          <div className="bubble">{stageMessage(w, { ...g, confirmed: g.confirmed || g.seats }, stage).body}</div>
+          <small>{stages[stage].audience}</small></div> : <p>Importa un contacto para ver el mensaje.</p>}
+
       </div>
     </div>
   );
@@ -725,6 +751,8 @@ function Messages({ w, save, cloud, notify }) {
 function App() {
   const [session, S] = useState(null),
     [screen, A] = useState("home"),
+    [role, setRole] = useState(""),
+    [editingProfile, editProfile] = useState(false),
     [list, L] = useState([]),
     [id, I] = useState(""),
     [tab, T] = useState("Invitados"),
@@ -746,7 +774,10 @@ function App() {
   }, [msg]);
   useEffect(() => {
     if (!db) return;
-    const { data } = db.auth.onAuthStateChange((_, session) => S(session));
+    const { data } = db.auth.onAuthStateChange((event, nextSession) => {
+      S(nextSession);
+      if (event === "SIGNED_OUT") { A("home"); L([]); D(""); setRole(""); editProfile(false); }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
@@ -755,10 +786,7 @@ function App() {
       loadCloud()
         .then((ls) => {
           if (active) {
-            L(ls);
-            I(ls[0]?.id || "");
-            A("cloud");
-            D(ls.length ? "" : "new");
+            openCloud(ls, session.user);
           }
         })
         .catch((e) => notify(e.message));
@@ -767,29 +795,56 @@ function App() {
       active = false;
     };
   }, [session?.user.id]);
+  function openCloud(ls, user) {
+    const stored = user.user_metadata?.teConfirmoRole;
+    const chosen = stored === "planner" || (stored === "individual" && ls.length <= 1) ? stored : "";
+    L(ls); I(ls[0]?.id || ""); setRole(chosen); A("cloud");
+    editProfile(!chosen);
+    D(chosen && !ls.length ? "new" : ""); T("Invitados"); Q(""); F("Todos");
+  }
+  function openDemoRole(chosen) {
+    const key = chosen === "planner" ? previewKey : previewKey + ".individual";
+    let ls = JSON.parse(localStorage.getItem(key) || "null");
+    if (!Array.isArray(ls) || !ls.length) {
+      ls = [sample()];
+      if (chosen === "planner") {
+        ls.push({ ...fresh(), couple: "Lucía & Daniel", date: "2027-09-18",
+          deadline: "2027-09-11", venue: "Valle de Bravo" });
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(ls));
+    localStorage.setItem(previewKey + ".role", chosen);
+    setRole(chosen); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
+  }
   function demo() {
     try {
-      const prior = JSON.parse(localStorage.getItem(previewKey) || "null");
-      const ls = Array.isArray(prior) && prior.length ? prior : [sample()];
-      L(ls);
-      I(ls[0].id);
-      A("demo");
-      D("");
-      T("Invitados");
-    } catch {
-      notify("El navegador no permite abrir la demo local.");
-    }
+      const stored = localStorage.getItem(previewKey + ".role");
+      if (stored === "planner" || stored === "individual") openDemoRole(stored);
+      else { setRole(""); L([]); editProfile(true); }
+      A("demo"); D("");
+    } catch { notify("El navegador no permite abrir la demo local."); }
+  }
+  async function chooseProfile(chosen) {
+    try {
+      if (screen === "demo") { openDemoRole(chosen); return; }
+      if (chosen === "individual" && list.length > 1) throw Error("Esta cuenta administra varias bodas.");
+      const { error } = await db.auth.updateUser({ data: { teConfirmoRole: chosen } });
+      if (error) throw error;
+      setRole(chosen); editProfile(false); D(list.length ? "" : "new");
+    } catch (e) { notify(e.message); }
   }
   async function save(next) {
     if (saving.current) return false;
     saving.current = true;
     try {
+      if (role === "individual" && list.length && !list.some((x) => x.id === next.id))
+        throw Error("Tu perfil individual ya tiene una boda.");
       const v = screen === "cloud" ? await saveCloud(next, session.user) : next;
       const ls = list.some((x) => x.id === v.id)
         ? list.map((x) => (x.id === v.id ? v : x))
         : [v, ...list];
       if (screen === "demo")
-        localStorage.setItem(previewKey, JSON.stringify(ls));
+        localStorage.setItem(role === "planner" ? previewKey : previewKey + ".individual", JSON.stringify(ls));
       L(ls);
       I(v.id);
       notify("Cambios guardados");
@@ -803,7 +858,11 @@ function App() {
   }
   async function reload() {
     try {
-      L(await loadCloud());
+      if (screen === "cloud") L(await loadCloud());
+      else {
+        const stored = localStorage.getItem(role === "planner" ? previewKey : previewKey + ".individual");
+        if (stored) L(JSON.parse(stored));
+      }
       notify("Respuestas actualizadas");
     } catch (e) {
       notify(e.message);
@@ -827,10 +886,7 @@ function App() {
             if (session) {
               try {
                 const ls = await loadCloud();
-                L(ls);
-                I(ls[0]?.id || "");
-                A("cloud");
-                D(ls.length ? "" : "new");
+                openCloud(ls, session.user);
               } catch (e) {
                 notify(e.message);
               }
@@ -843,7 +899,8 @@ function App() {
             <button className="brandBtn" onClick={() => A("home")}>
               <Logo />
             </button>
-            <nav>
+            <nav className="workspaceNav">
+              {role && !editingProfile && <button onClick={() => editProfile(true)}>Mi perfil</button>}
               <span className="pill">
                 {screen === "cloud" ? "Mi cuenta" : "Demo local"}
               </span>
@@ -858,8 +915,9 @@ function App() {
               </button>
             </nav>
           </header>
-          <main className="desk">
-            <div className="deskbar">
+          {editingProfile ? <Profile current={role} multiple={screen === "cloud" && list.length > 1}
+            submit={chooseProfile} cancel={() => editProfile(false)} /> : <main className="desk">
+            {role === "planner" ? <div className="deskbar">
               <label>
                 Mis bodas{" "}
                 <select
@@ -881,7 +939,7 @@ function App() {
               <button onClick={() => D("new")}>
                 <Plus size={16} /> Nueva boda
               </button>
-            </div>
+            </div> : <div className="deskbar"><strong>Mi boda</strong></div>}
             {w ? (
               <>
                 <div className="banner">
@@ -1027,9 +1085,7 @@ function App() {
                           <option key={x}>{x}</option>
                         ))}
                       </select>
-                      {screen === "cloud" && (
-                        <button onClick={reload}>Actualizar</button>
-                      )}
+                      <button onClick={reload}>Actualizar</button>
                     </div>
                     <div className="tableWrap">
                       <table>
@@ -1089,7 +1145,7 @@ function App() {
             ) : (
               <button onClick={() => D("new")}>Crear mi primera boda</button>
             )}
-          </main>
+          </main>}
         </>
       )}
       {dialog === "account" && (

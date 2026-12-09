@@ -1,3 +1,4 @@
+import { stageMessage } from "../src/journey.js";
 import { admin, enabled, checked, payload } from "../server/common.js";
 export default async function handler(req, res) {
   if (
@@ -100,14 +101,7 @@ export default async function handler(req, res) {
                 to: g.phone.slice(1),
                 type: "text",
                 text: {
-                  body:
-                    "Gracias, " +
-                    g.name +
-                    ". Registramos " +
-                    g.confirmed +
-                    " lugar(es) para la boda de " +
-                    w.couple +
-                    ". Si tienes restricciones alimentarias, responde «Dieta: …». Para indicar si necesitas traslado, envía otro mensaje con «Transporte: …».",
+                  body: stageMessage(w, g, "thanks").body,
                 },
               }
             : payload(w, g, j.kind);

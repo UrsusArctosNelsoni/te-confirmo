@@ -1,3 +1,4 @@
+import { stages, stageMessage } from "../src/journey.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -149,4 +150,32 @@ test("non-template Excel headers, compound given names, surnames and overrides",
   assert.equal(custom.originalName, "Eva Sol Ruiz");
   assert.equal(custom.name, "Eva Sol Ruiz");
   assert.ok(invite(sample(), custom).includes("Eva Sol"));
+});
+
+
+test("stage selections drive Meta parameters and confirmation receipts per wedding", () => {
+  const w = sample(), g = { ...w.guests[1], confirmed: 1 };
+  for (const [stage, kind, key, legacy] of [
+    ["followup", "reminder1", "META_FOLLOWUP_TEMPLATES", "META_REMINDER_TEMPLATE"],
+    ["reminder", "directions", "META_EVENT_REMINDER_TEMPLATES", "META_DIRECTIONS_TEMPLATE"],
+  ]) {
+    process.env[legacy] = "legacy";
+    process.env[key] = "[]";
+    assert.equal(payload(w, g, kind).template.name, "legacy");
+    const names = stages[stage].options.map((_, i) => stage + i);
+    process.env[key] = JSON.stringify(names);
+    names.forEach((name, i) => {
+      const wedding = { ...w, messageStyles: { [stage]: i } };
+      const t = payload(wedding, g, kind).template;
+      assert.equal(t.name, name);
+      assert.deepEqual(t.components[0].parameters.map(p => p.text), stageMessage(wedding, g, stage).values);
+    });
+    process.env[key] = "[]";
+    assert.throws(() => payload({ ...w, messageStyles: { [stage]: 1 } }, g, kind), /aprobada/);
+  }
+  for (const [i] of stages.thanks.options.entries()) {
+    const body = stageMessage({ ...w, messageStyles: { thanks: i } }, g, "thanks").body;
+    assert.ok(body.includes("1 lugar") && body.includes(w.couple) && body.includes(g.name));
+    assert.ok(body.includes("Dieta:") && body.includes("Transporte:"));
+  }
 });
