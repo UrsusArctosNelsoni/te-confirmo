@@ -1,1 +1,22 @@
-# te-confirmo
+# Te Confirmo
+
+Spanish-language wedding RSVP workspace for Mexican couples and planners. Vite, React, Supabase, Meta Cloud API and Stripe Checkout. The public demo runs without credentials, with fictional contacts and browser-local data.
+
+## Preview
+
+Run `npm ci`, `npm test`, and `npm run dev`. The production command is `npm run build`. In Vercel import this GitHub repo, select Vite and the root directory, and deploy with the defaults. Leave secrets empty for the demo. Branches and pull requests can then receive preview URLs. Use fictional guest lists on shared devices.
+
+## Planner flow
+
+Open the demo or sign in by email, create a wedding, import the first Excel worksheet, CSV, TSV or an accessible Google Sheet, map the columns and review rejected rows. For private Sheets, enable the Google Sheets API, create an OAuth web client, allow your Vercel origin, and set VITE_GOOGLE_CLIENT_ID. Otherwise export your private Sheet to Excel/CSV. Compound names are preserved and a separate surname column is supported. Pick one of five Spanish invitations and preview it for a guest. The dashboard supports manual corrections, confirmed seats, dietary notes, transportation and CSV export.
+
+## Connect a pilot
+
+1. Create a Supabase project. Execute `db/schema.sql` then `db/billing.sql` and `db/storage.sql` once. Enable email magic links, configure delivery and allowed redirect origins. Put the project URL and public anon key in Vercel as VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. Put the service-role key in the server-only SUPABASE_SERVICE_ROLE_KEY variable. Redeploy after changing frontend variables.
+2. Obtain a WhatsApp Business Platform sender, register its phone number and configure a business access token. Configure the variables in .env.example. Pick a supported Graph API version (including the v prefix). Register /api/whatsapp as the HTTPS webhook and subscribe to messages. Use the same verify token on both sides. The handler verifies the raw-body Meta signature and accepts only the configured sender ID.
+3. Submit five Spanish invitations to Meta using the text in src/model.js. Use positional placeholders in order of first appearance and append one final details parameter (venue, link and optional attachment URL). Provide the approved template names as an ordered JSON array. The reminder template takes recipient, couple, reserved places, RSVP deadline. The directions template takes recipient, couple, location/link. The attachment field sends a link. Signed links from uploaded PDFs/images last one year. Verify signed webhook delivery, approved text, language and sender in a test account.
+4. Set STRIPE_SECRET_KEY, an HTTPS APP_ORIGIN and PACKAGE_INVITE_CENTAVOS (e.g. 1000 for MXN 10 per invite). Checkout bills the entire selected tier once. The client opens Stripe’s hosted checkout. On the next purchase check or campaign launch, the server verifies the Stripe session, currency and amount. The package applies to that wedding. Test payments before enabling a live Stripe key. Changing to a larger paid package requires an operator adjustment for this pilot.
+5. For an authorized pilot, set LIVE_WHATSAPP=true after service connections are verified. Only the wedding owner can schedule. Scheduling requires a paid package and a permission declaration. Configure a scheduler to call GET /api/dispatch with Authorization: Bearer <CRON_SECRET> every minute while campaigns are active. Each call handles up to 30 due jobs. Use a scheduler supporting your plan’s frequency. Use separate Supabase projects, test keys and sender for preview vs production.
+6. Each wedding/guest/message-type combination is queued once. Initial messages go to pending invitations. Reminders are spaced before the deadline. Directions start ten days before the wedding and wait for confirmation. Dates currently use central Mexico (UTC−06:00). Scheduling again adds missing jobs; existing due dates are retained. Monitor jobs for failed, processing or uncertain outcomes and check Meta delivery before retrying. Stop requests suppress a number globally. Inspect receipts flagged for ambiguous routing. Replies with a seat count or a clear decline update the guest; positive confirmations trigger a single acknowledgement requesting dietary and transport details. Replies prefixed with Dieta: or Transporte: update the corresponding fields. Other replies go to planner review. Refresh the guest dashboard to retrieve incoming replies.
+
+The sample wedding, provider credentials, number purchase and real customer charges are separate. Set up customer-facing policies, final template copy, pricing and payment terms before taking orders.

@@ -1,0 +1,1097 @@
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Flower2,
+  Check,
+  MessageCircle,
+  Users,
+  CalendarDays,
+  Leaf,
+  Upload,
+  Download,
+  Plus,
+  Search,
+  ChevronLeft,
+  Mail,
+  MapPin,
+  Send,
+  Menu,
+  X,
+} from "lucide-react";
+import {
+  templates,
+  uid,
+  capacity,
+  dateLabel,
+  invite,
+  fields,
+  mapping,
+  review,
+  fresh,
+  sample,
+  csvFile,
+} from "./model";
+import { matrix, fromSheets } from "./import";
+import { db, loadCloud, saveCloud } from "./store";
+import "./style.css";
+const money = (n) =>
+  new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    maximumFractionDigits: 0,
+  }).format(n);
+const previewKey = "te-confirmo.preview.v1";
+function download(name, rows) {
+  const url = URL.createObjectURL(
+    new Blob([csvFile(rows)], { type: "text/csv;charset=utf-8" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const Logo = () => (
+  <span className="logo">
+    <Flower2 size={29} strokeWidth={1.5} /> Te Confirmo
+    <span className="dot">.</span>
+  </span>
+);
+function Landing({ enter, account }) {
+  return (
+    <>
+      <header>
+        <Logo />
+        <nav>
+          <a href="#proceso">Cómo funciona</a>
+          <a href="#paquetes">Paquetes</a>
+          <button onClick={account}>
+            Mi cuenta <ArrowUpRight size={15} />
+          </button>
+        </nav>
+      </header>
+      <main className="home">
+        <section className="hero">
+          <div className="heroText">
+            <div className="eyebrow">
+              <i /> Confirmaciones de boda por WhatsApp
+            </div>
+            <h1>
+              Tu lista de invitados,
+              <br />
+              <em>en buenas manos.</em>
+            </h1>
+            <p>
+              Invita a cada familia, reúne sus respuestas y conoce el número de
+              lugares confirmados para el gran día.
+            </p>
+            <div className="actions">
+              <button className="primary" onClick={enter}>
+                Explorar la demo <ArrowRight />
+              </button>
+              <button className="plain" onClick={account}>
+                Crear mi cuenta <ArrowUpRight size={16} />
+              </button>
+            </div>
+          </div>
+          <div className="photo">
+            <img src="/wedding.jpg" alt="Celebración de boda al aire libre" />
+            <div className="photoCard">
+              <span className="icon">
+                <Check />
+              </span>
+              <div>
+                <small>Confirmación recibida</small>
+                <strong>Ana Sofía · 2 lugares</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="proceso">
+          <div className="sectionTop">
+            <div>
+              <div className="eyebrow">Para parejas y wedding planners</div>
+              <h2>
+                De tu hoja de cálculo al <em>sí, ahí estaré.</em>
+              </h2>
+            </div>
+          </div>
+          <div className="features">
+            {[
+              [
+                Upload,
+                "Importa tu lista",
+                "Sube Excel o CSV, o importa una hoja de Google. Revisa nombres, teléfonos y lugares antes de continuar.",
+              ],
+              [
+                MessageCircle,
+                "Previsualiza cada invitación",
+                "Elige entre cinco mensajes y mira cómo lo recibirá cada familia en WhatsApp.",
+              ],
+              [
+                Users,
+                "Sigue cada respuesta",
+                "Consulta lugares confirmados, alimentación, transporte y respuestas que necesitan tu atención.",
+              ],
+            ].map(([Icon, t, d]) => (
+              <article key={t}>
+                <Icon />
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section id="paquetes">
+          <div className="eyebrow">Paquetes por invitación</div>
+          <h2>
+            Un contacto, <em>una invitación.</em>
+          </h2>
+          <p>
+            Una familia con cuatro lugares utiliza una invitación. Para 180
+            familias, elige el paquete de 200.
+          </p>
+          <div className="tiers">
+            {[100, 200, 300, 400, "500+"].map((n) => (
+              <div key={n}>
+                <strong>{n}</strong>
+                <span>invitaciones</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+      <footer>
+        <Logo />
+        <span>Confirmaciones para bodas en México</span>
+      </footer>
+    </>
+  );
+}
+function Dialog({ title, close, children }) {
+  const ref = React.useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div className="dialogHead">
+        <h2>{title}</h2>
+        <button aria-label="Cerrar" onClick={close}>
+          <X />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+function Importer({ w, save, close }) {
+  const [rows, R] = useState(null),
+    [map, M] = useState({}),
+    [url, U] = useState(""),
+    [err, E] = useState(""),
+    [busy, B] = useState(false);
+  async function read(fn) {
+    B(true);
+    E("");
+    try {
+      const r = await fn();
+      R(r);
+      M(mapping(r[0]));
+    } catch (e) {
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  const data = React.useMemo(
+    () => (rows ? review(rows.slice(1), map, w.guests) : []),
+    [rows, map, w.guests],
+  );
+  const valid = data.filter((x) => !x.error);
+  return (
+    <Dialog title="Importar invitados" close={close}>
+      {!rows ? (
+        <>
+          <p>
+            Usa la primera hoja de Excel o un archivo CSV con encabezados.
+            Conservamos nombres compuestos y ambos apellidos.
+          </p>
+          <label className="drop">
+            <Upload /> Seleccionar Excel o CSV
+            <input
+              type="file"
+              accept=".csv,.xlsx,.tsv"
+              disabled={busy}
+              onChange={(e) =>
+                e.target.files[0] && read(() => matrix(e.target.files[0]))
+              }
+            />
+          </label>
+          <button
+            className="plain"
+            onClick={() =>
+              download("plantilla.csv", [
+                [
+                  "Nombre",
+                  "Apellidos",
+                  "WhatsApp",
+                  "Lugares",
+                  "Alimentación",
+                  "Transporte",
+                ],
+                ["Ana Sofía", "Torres", "520000000001", "2", "", ""],
+              ])
+            }
+          >
+            <Download size={16} /> Descargar plantilla
+          </button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              read(() =>
+                fromSheets(url, e.nativeEvent.submitter?.value === "private"),
+              );
+            }}
+          >
+            <label>
+              Enlace de Google Sheets
+              <input
+                type="url"
+                required
+                value={url}
+                placeholder="https://docs.google.com/spreadsheets/…"
+                onChange={(e) => U(e.target.value)}
+              />
+            </label>
+            <small>
+              Para hojas privadas, descarga Excel desde Google Sheets y sube el
+              archivo.
+            </small>
+            <button disabled={busy}>Leer hoja</button>
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+              <button value="private" disabled={busy}>
+                Conectar una hoja privada
+              </button>
+            )}
+          </form>
+        </>
+      ) : (
+        <>
+          <p>
+            Relaciona las columnas. Los teléfonos repetidos o inválidos quedan
+            fuera de la importación.
+          </p>
+          <div className="formGrid">
+            {Object.entries(fields).map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <select
+                  value={map[k]}
+                  onChange={(e) => M({ ...map, [k]: Number(e.target.value) })}
+                >
+                  <option value={-1}>
+                    {k === "seats" ? "Usar 1 lugar" : "Omitir columna"}
+                  </option>
+                  {rows[0].map((v, i) => (
+                    <option key={i} value={i}>
+                      {v || "Columna " + (i + 1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <h3>
+            {valid.length} listas · {data.length - valid.length} por revisar
+          </h3>
+          <div className="scroll">
+            {data.slice(0, 100).map((x) => (
+              <div className="line" key={x.line}>
+                <span>
+                  {x.line} · {x.g.name || "Sin nombre"}
+                </span>
+                <small>
+                  {x.error || x.g.phone + " · " + x.g.seats + " lugares"}
+                </small>
+              </div>
+            ))}
+          </div>
+          <button className="plain" onClick={() => R(null)}>
+            Elegir otro archivo
+          </button>
+          <button
+            className="primary"
+            disabled={busy || !valid.length}
+            onClick={async () => {
+              B(true);
+              if (
+                await save({
+                  ...w,
+                  guests: [...w.guests, ...valid.map((x) => x.g)],
+                })
+              )
+                close();
+              B(false);
+            }}
+          >
+            Importar {valid.length} invitaciones
+          </button>
+        </>
+      )}
+      {busy && <p role="status">Procesando…</p>}
+      {err && <p role="alert">{err}</p>}
+    </Dialog>
+  );
+}
+function WeddingForm({ w, save, close, user }) {
+  const [d, D] = useState({ ...w });
+  const [uploading, setUploading] = useState(false),
+    [fileError, setFileError] = useState("");
+  async function attach(file) {
+    if (!file) return;
+    if (
+      !["application/pdf", "image/png", "image/jpeg"].includes(file.type) ||
+      file.size > 8e6
+    ) {
+      setFileError("Elige PDF, JPG o PNG de hasta 8 MB.");
+      return;
+    }
+    setUploading(true);
+    setFileError("");
+    try {
+      const path =
+        user.id +
+        "/" +
+        w.id +
+        "/" +
+        crypto.randomUUID() +
+        "." +
+        { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" }[
+          file.type
+        ];
+      const bucket = db.storage.from("invitations");
+      const upload = await bucket.upload(path, file);
+      if (upload.error) throw upload.error;
+      const signed = await bucket.createSignedUrl(path, 365 * 24 * 3600);
+      if (signed.error) throw signed.error;
+      D((old) => ({ ...old, attachment: signed.data.signedUrl }));
+    } catch {
+      setFileError(
+        "No pudimos subir el archivo. Vuelve a intentarlo o pega un enlace.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+  const fld = (k, l, type = "text", required = false) => (
+    <label>
+      {l}
+      <input
+        type={type}
+        required={required}
+        value={d[k] || ""}
+        onChange={(e) => D({ ...d, [k]: e.target.value })}
+      />
+    </label>
+  );
+  return (
+    <Dialog
+      title={w.couple ? "Datos de la boda" : "Crear una boda"}
+      close={close}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await save(d)) close();
+        }}
+      >
+        {fld("couple", "Nombres de la pareja", "text", true)}
+        <div className="formGrid">
+          {fld("date", "Fecha de la boda", "date", true)}
+          <label>
+            Fecha límite de RSVP
+            <input
+              type="date"
+              required
+              max={d.date}
+              value={d.deadline}
+              onChange={(e) => D({ ...d, deadline: e.target.value })}
+            />
+          </label>
+        </div>
+        {fld("venue", "Lugar de celebración")}
+        {fld("link", "Sitio de la boda o enlace al mapa", "url")}
+        {fld("attachment", "Enlace a invitación PDF o imagen", "url")}
+        {user && (
+          <label>
+            Subir PDF o imagen
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              disabled={uploading}
+              onChange={(e) => attach(e.target.files?.[0])}
+            />
+            <small>El enlace de descarga para los invitados dura un año.</small>
+          </label>
+        )}
+        {fileError && <p role="alert">{fileError}</p>}
+        <button className="primary" disabled={uploading}>
+          {uploading ? "Subiendo archivo…" : "Guardar boda"}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+function GuestForm({ g, save, close }) {
+  const [v, V] = useState({ ...g });
+  return (
+    <Dialog title={g.name} close={close}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await save(v)) close();
+        }}
+      >
+        <p>
+          {g.phone} · {g.seats} lugares reservados
+        </p>
+        {g.lastReply && <blockquote>“{g.lastReply}”</blockquote>}
+        <label>
+          Respuesta
+          <select
+            aria-label="Respuesta"
+            value={v.status}
+            onChange={(e) =>
+              V({
+                ...v,
+                status: e.target.value,
+                confirmed: e.target.value === "Confirmado" ? v.seats : 0,
+              })
+            }
+          >
+            {["Pendiente", "Confirmado", "Declinado", "Revisar"].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Lugares confirmados
+          <input
+            type="number"
+            required
+            min={v.status === "Confirmado" ? 1 : 0}
+            max={v.seats}
+            disabled={v.status !== "Confirmado"}
+            value={v.confirmed}
+            onChange={(e) => V({ ...v, confirmed: Number(e.target.value) })}
+          />
+        </label>
+        {[
+          ["diet", "Alimentación"],
+          ["ride", "Transporte"],
+        ].map(([k, l]) => (
+          <label key={k}>
+            {l}
+            <input
+              value={v[k] || ""}
+              onChange={(e) => V({ ...v, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+        <button className="primary">Guardar respuesta</button>
+      </form>
+    </Dialog>
+  );
+}
+function Messages({ w, save, cloud, notify }) {
+  const [person, P] = useState(w.guests[0]?.id || ""),
+    [design, D] = useState(w.design),
+    [rounds, R] = useState(w.rounds),
+    [directions, V] = useState(w.directions),
+    [consent, C] = useState(false),
+    [busy, B] = useState(false);
+  const g = w.guests.find((x) => x.id === person) || w.guests[0];
+  async function pay() {
+    B(true);
+    try {
+      const { data } = await db.auth.getSession();
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + data.session.access_token,
+        },
+        body: JSON.stringify({ id: w.id }),
+      });
+      const v = await res.json();
+      if (!res.ok) throw Error(v.error);
+      if (v.url) location.assign(v.url);
+      else notify(v.message);
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  async function launch() {
+    B(true);
+    try {
+      const { data } = await db.auth.getSession();
+      const res = await fetch("/api/campaign", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + data.session.access_token,
+        },
+        body: JSON.stringify({
+          id: w.id,
+          revision: w.revision,
+          permission: consent,
+        }),
+      });
+      const v = await res.json();
+      if (!res.ok) throw Error(v.error);
+      notify("Programados: " + v.count + " mensajes.");
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  return (
+    <div className="split">
+      <div className="panel">
+        <h2>Preparar mensajes</h2>
+        <label>
+          Plantilla de invitación
+          <select value={design} onChange={(e) => D(+e.target.value)}>
+            {templates.map(([s], i) => (
+              <option key={s} value={i}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Recordatorios antes del cierre
+          <select value={rounds} onChange={(e) => R(+e.target.value)}>
+            {[0, 1, 2, 3].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={directions}
+            onChange={(e) => V(e.target.checked)}
+          />{" "}
+          Enviar indicaciones a confirmados
+        </label>
+        <button onClick={() => save({ ...w, design, rounds, directions })}>
+          Guardar configuración
+        </button>
+        <hr />
+        <small>
+          {cloud
+            ? "Los envíos usan la última configuración guardada."
+            : "Modo demo · Los mensajes se pueden previsualizar en este dispositivo."}
+        </small>
+        {cloud && (
+          <>
+            <button disabled={busy || !g} onClick={pay}>
+              Revisar paquete de {capacity(w.guests.length)} invitaciones
+            </button>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => C(e.target.checked)}
+              />{" "}
+              Tengo permiso de estos contactos para enviar mensajes por
+              WhatsApp.
+            </label>
+            <button
+              className="primary"
+              disabled={
+                !consent ||
+                !g ||
+                busy ||
+                design !== w.design ||
+                rounds !== w.rounds ||
+                directions !== w.directions
+              }
+              onClick={launch}
+            >
+              <Send size={15} /> Programar envíos
+            </button>
+          </>
+        )}
+      </div>
+      <div className="panel">
+        <label>
+          Vista previa para
+          <select
+            aria-label="Vista previa para"
+            value={g?.id || ""}
+            onChange={(e) => P(e.target.value)}
+          >
+            {!g && <option>Importa un contacto</option>}
+            {w.guests.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="chat">
+          <div className="chathead">
+            <Flower2 /> Te Confirmo <small>WhatsApp Business</small>
+          </div>
+          <div className="bubble">
+            {g
+              ? invite({ ...w, design }, g)
+              : "Importa una invitación para ver el mensaje."}
+            {[w.venue, w.link, w.attachment].filter(Boolean).map((x, i) => (
+              <p key={i}>{x}</p>
+            ))}
+            <span>10:24 ✓✓</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+function App() {
+  const [session, S] = useState(null),
+    [screen, A] = useState("home"),
+    [list, L] = useState([]),
+    [id, I] = useState(""),
+    [tab, T] = useState("Invitados"),
+    [dialog, D] = useState(""),
+    [guest, G] = useState(null),
+    [search, Q] = useState(""),
+    [filter, F] = useState("Todos"),
+    [msg, N] = useState(""),
+    [email, E] = useState("");
+  const saving = React.useRef(false);
+  const w = list.find((v) => v.id === id) || list[0];
+  function notify(s) {
+    N(s);
+  }
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => N(""), 8000);
+    return () => clearTimeout(t);
+  }, [msg]);
+  useEffect(() => {
+    if (!db) return;
+    const { data } = db.auth.onAuthStateChange((_, session) => S(session));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    if (session) {
+      loadCloud()
+        .then((ls) => {
+          if (active) {
+            L(ls);
+            I(ls[0]?.id || "");
+            A("cloud");
+            D(ls.length ? "" : "new");
+          }
+        })
+        .catch((e) => notify(e.message));
+    }
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
+  function demo() {
+    try {
+      const prior = JSON.parse(localStorage.getItem(previewKey) || "null");
+      const ls = Array.isArray(prior) && prior.length ? prior : [sample()];
+      L(ls);
+      I(ls[0].id);
+      A("demo");
+      D("");
+      T("Invitados");
+    } catch {
+      notify("El navegador no permite abrir la demo local.");
+    }
+  }
+  async function save(next) {
+    if (saving.current) return false;
+    saving.current = true;
+    try {
+      const v = screen === "cloud" ? await saveCloud(next, session.user) : next;
+      const ls = list.some((x) => x.id === v.id)
+        ? list.map((x) => (x.id === v.id ? v : x))
+        : [v, ...list];
+      if (screen === "demo")
+        localStorage.setItem(previewKey, JSON.stringify(ls));
+      L(ls);
+      I(v.id);
+      notify("Cambios guardados");
+      return true;
+    } catch (e) {
+      notify(e.message);
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }
+  async function reload() {
+    try {
+      L(await loadCloud());
+      notify("Respuestas actualizadas");
+    } catch (e) {
+      notify(e.message);
+    }
+  }
+  const close = () => D("");
+  const confirmed = w?.guests.reduce((n, g) => n + g.confirmed, 0) || 0,
+    seats = w?.guests.reduce((n, g) => n + g.seats, 0) || 0;
+  const filtered =
+    w?.guests.filter(
+      (g) =>
+        (filter === "Todos" || filter === g.status) &&
+        (g.name + " " + g.phone).toLowerCase().includes(search.toLowerCase()),
+    ) || [];
+  return (
+    <>
+      {screen === "home" ? (
+        <Landing
+          enter={demo}
+          account={async () => {
+            if (session) {
+              try {
+                const ls = await loadCloud();
+                L(ls);
+                I(ls[0]?.id || "");
+                A("cloud");
+                D(ls.length ? "" : "new");
+              } catch (e) {
+                notify(e.message);
+              }
+            } else D("account");
+          }}
+        />
+      ) : (
+        <>
+          <header>
+            <button className="brandBtn" onClick={() => A("home")}>
+              <Logo />
+            </button>
+            <nav>
+              <span className="pill">
+                {screen === "cloud" ? "Mi cuenta" : "Demo local"}
+              </span>
+              <button
+                onClick={async () => {
+                  if (screen === "cloud") await db.auth.signOut();
+                  L([]);
+                  A("home");
+                }}
+              >
+                Salir
+              </button>
+            </nav>
+          </header>
+          <main className="desk">
+            <div className="deskbar">
+              <label>
+                Mis bodas{" "}
+                <select
+                  aria-label="Seleccionar boda"
+                  value={w?.id || ""}
+                  onChange={(e) => {
+                    I(e.target.value);
+                    Q("");
+                    F("Todos");
+                  }}
+                >
+                  {list.map((x) => (
+                    <option value={x.id} key={x.id}>
+                      {x.couple}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => D("new")}>
+                <Plus size={16} /> Nueva boda
+              </button>
+            </div>
+            {w ? (
+              <>
+                <div className="banner">
+                  <div className="eyebrow">
+                    <i /> Panel de la boda
+                  </div>
+                  <h1>{w.couple}</h1>
+                  <p>
+                    <CalendarDays size={16} />
+                    {dateLabel(w.date)} <MapPin size={16} />
+                    {w.venue || "Lugar por definir"}
+                  </p>
+                  <button onClick={() => D("details")}>
+                    Editar boda <ArrowUpRight size={15} />
+                  </button>
+                </div>
+                <div className="stats">
+                  {[
+                    [
+                      Mail,
+                      w.guests.length,
+                      "Invitaciones",
+                      w.guests.length
+                        ? "Paquete de " + capacity(w.guests.length)
+                        : "Sin invitados",
+                    ],
+                    [
+                      Users,
+                      confirmed + " / " + seats,
+                      "Lugares confirmados",
+                      "De los lugares reservados",
+                    ],
+                    [
+                      MessageCircle,
+                      w.guests.filter((g) => g.status === "Pendiente").length,
+                      "Pendientes",
+                      "Invitaciones por confirmar",
+                    ],
+                  ].map(([Icon, num, title, detail]) => (
+                    <div key={title}>
+                      <Icon size={18} />
+                      <small>{title}</small>
+                      <strong>{num}</strong>
+                      <span>{detail}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="tabs">
+                  {["Invitados", "Mensajes"].map((x) => (
+                    <button
+                      className={tab === x ? "active" : ""}
+                      key={x}
+                      onClick={() => T(x)}
+                    >
+                      {x}
+                    </button>
+                  ))}
+                </div>
+                {tab === "Mensajes" ? (
+                  <Messages
+                    key={w.id}
+                    w={w}
+                    save={save}
+                    cloud={screen === "cloud"}
+                    notify={notify}
+                  />
+                ) : (
+                  <div className="panel">
+                    <div className="sectionTop">
+                      <h2>Lista de invitados</h2>
+                      <div className="actions">
+                        <button
+                          onClick={() =>
+                            download("confirmaciones.csv", [
+                              [
+                                "Nombre",
+                                "WhatsApp",
+                                "Lugares",
+                                "Confirmados",
+                                "Estado",
+                                "Alimentación",
+                                "Transporte",
+                              ],
+                              ...w.guests.map((g) => [
+                                g.name,
+                                g.phone,
+                                g.seats,
+                                g.confirmed,
+                                g.status,
+                                g.diet,
+                                g.ride,
+                              ]),
+                            ])
+                          }
+                        >
+                          <Download size={16} /> Exportar
+                        </button>
+                        <button className="primary" onClick={() => D("import")}>
+                          <Upload size={16} /> Importar lista
+                        </button>
+                      </div>
+                    </div>
+                    <div className="tools">
+                      <label>
+                        <Search size={17} />
+                        <input
+                          aria-label="Buscar invitados"
+                          placeholder="Buscar nombre o teléfono"
+                          value={search}
+                          onChange={(e) => Q(e.target.value)}
+                        />
+                      </label>
+                      <select
+                        aria-label="Filtrar por respuesta"
+                        value={filter}
+                        onChange={(e) => F(e.target.value)}
+                      >
+                        {[
+                          "Todos",
+                          "Pendiente",
+                          "Confirmado",
+                          "Declinado",
+                          "Revisar",
+                        ].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                      {screen === "cloud" && (
+                        <button onClick={reload}>Actualizar</button>
+                      )}
+                    </div>
+                    <div className="tableWrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            {[
+                              "Invitado",
+                              "Lugares",
+                              "Respuesta",
+                              "Confirmados",
+                              "",
+                            ].map((x, i) => (
+                              <th key={i}>{x}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filtered.map((g) => (
+                            <tr key={g.id}>
+                              <td>
+                                <strong>{g.name}</strong>
+                                <small>{g.phone}</small>
+                              </td>
+                              <td>{g.seats}</td>
+                              <td>
+                                <span className={"state " + g.status}>
+                                  {g.status}
+                                </span>
+                              </td>
+                              <td>{g.confirmed}</td>
+                              <td>
+                                <button
+                                  aria-label={"Revisar a " + g.name}
+                                  onClick={() => {
+                                    G(g);
+                                    D("guest");
+                                  }}
+                                >
+                                  <ArrowUpRight size={16} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!filtered.length && (
+                      <p>
+                        {w.guests.length
+                          ? "No hay coincidencias."
+                          : "Importa tu lista para comenzar."}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <button onClick={() => D("new")}>Crear mi primera boda</button>
+            )}
+          </main>
+        </>
+      )}
+      {dialog === "account" && (
+        <Dialog title="Mi cuenta" close={close}>
+          {db ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const { error } = await db.auth.signInWithOtp({
+                  email,
+                  options: { emailRedirectTo: location.origin },
+                });
+                notify(error ? error.message : "Revisa tu correo para entrar.");
+              }}
+            >
+              <label>
+                Correo electrónico
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => E(e.target.value)}
+                />
+              </label>
+              <button className="primary">Recibir enlace de acceso</button>
+            </form>
+          ) : (
+            <>
+              <p>
+                La vista previa guarda bodas de prueba en este navegador.
+                Explora el flujo con invitados ficticios.
+              </p>
+              <button className="primary" onClick={demo}>
+                Abrir demo
+              </button>
+            </>
+          )}
+        </Dialog>
+      )}
+      {["new", "details"].includes(dialog) && (
+        <WeddingForm
+          user={screen === "cloud" ? session?.user : null}
+          w={dialog === "new" ? fresh() : w}
+          save={save}
+          close={close}
+        />
+      )}
+      {dialog === "import" && <Importer w={w} save={save} close={close} />}
+      {dialog === "guest" && (
+        <GuestForm
+          g={guest}
+          close={close}
+          save={(v) =>
+            save({ ...w, guests: w.guests.map((g) => (g.id === v.id ? v : g)) })
+          }
+        />
+      )}
+      {msg && (
+        <div className="toast" role="status" onClick={() => N("")}>
+          {msg}
+        </div>
+      )}
+    </>
+  );
+}
+if (import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+  const script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.async = true;
+  document.head.appendChild(script);
+}
+createRoot(document.getElementById("root")).render(<App />);
