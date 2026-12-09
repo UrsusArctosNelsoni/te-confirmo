@@ -1,6 +1,9 @@
 import { selection, stageMessage } from "../src/journey.js";
 import {
   templates,
+  invitationText,
+  customIndex,
+  customError,
   details,
   mediaFor,
   seatLabel,
@@ -26,6 +29,12 @@ export function checked(result) {
   return result.data;
 }
 export { plan } from "../src/schedule.js";
+function approvedCustom(w, stage, media = "none") {
+  const text = w.customMessages?.[stage];
+  if (customError(stage, text)) throw Error("Revisa el texto personalizado.");
+  const entries = JSON.parse(process.env.META_CUSTOM_TEMPLATES || "[]");
+  return entries.find(entry => entry.stage === stage && entry.text === text && entry.media === media)?.name;
+}
 export function payload(w, g, kind) {
   const names = JSON.parse(process.env.META_TEMPLATE_NAMES || "[]");
   const when = new Intl.DateTimeFormat("es-MX", {
@@ -41,6 +50,7 @@ export function payload(w, g, kind) {
       typeof variants === "string" && media.kind === "none"
         ? variants
         : variants?.[media.kind];
+    if (w.design === customIndex) name = approvedCustom(w, "invite", media.kind);
     if (
       !templates[w.design] ||
       !["none", "image", "document"].includes(media.kind)
@@ -72,7 +82,7 @@ export function payload(w, g, kind) {
       lugares: seatLabel(g.seats),
     };
     values = Array.from(
-      templates[w.design][1].matchAll(/\{(\w+)\}/g),
+      invitationText(w).matchAll(/\{(\w+)\}/g),
       (m) => fields[m[1]],
     );
     values.push(details(w));
@@ -83,6 +93,7 @@ export function payload(w, g, kind) {
     const configured = directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
     const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
     name = JSON.parse(configured || "[]")[index] || (index === 0 ? legacy : undefined);
+    if (index === customIndex) name = approvedCustom(w, stage);
     values = stageMessage(w, g, stage).values;
   }
   if (!name) throw Error("Falta una plantilla aprobada.");
@@ -95,10 +106,7 @@ export function payload(w, g, kind) {
       language: { code: process.env.META_TEMPLATE_LANGUAGE || "es_MX" },
       components: [
         ...extras,
-        {
-          type: "body",
-          parameters: values.map((text) => ({ type: "text", text })),
-        },
+        ...(values.length ? [{ type: "body", parameters: values.map((text) => ({ type: "text", text })) }] : []),
         ...(kind === "invite"
           ? ["yes", "no"].map((answer, i) => ({
               type: "button",

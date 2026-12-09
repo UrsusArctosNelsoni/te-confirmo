@@ -39,7 +39,23 @@ export const templates = [
     "Contemporánea",
     "{nombre}, guarda la fecha. {pareja} celebran su boda el {fecha} y han reservado {lugares} para tu invitación.",
   ],
+  ["Sobremesa", "Hola, {nombre}. Hay {lugares} en nuestra mesa para celebrar la boda de {pareja} el {fecha}. ¡Ojalá puedas acompañarnos!"],
+  ["Personalizada", ""],
 ];
+export const customIndex = 11;
+export const customFields = {
+  invite: ["nombre", "pareja", "fecha", "lugares"],
+  followup: ["nombre", "pareja", "cupo", "cierre"],
+  reminder: ["nombre", "pareja", "ubicacion"],
+  thanks: ["nombre", "pareja", "confirmados"],
+};
+export function customError(stage, text) {
+  if (!text?.trim()) return "Escribe tu mensaje.";
+  if (text.length > 800) return "Usa hasta 800 caracteres.";
+  const plain = text.replace(/\{(\w+)\}/g, (token, key) => customFields[stage].includes(key) ? "" : token);
+  return /[{}]/.test(plain) ? "Usa los campos disponibles para esta etapa." : "";
+}
+export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : templates[w.design][1];
 export const question = "¿Confirmas tu asistencia?";
 export const details = (w) =>
   [
@@ -65,7 +81,7 @@ export const dateLabel = (s) =>
       }).format(new Date(s + "T12:00:00Z"))
     : "fecha por definir";
 export function invite(w, g) {
-  return templates[w.design][1].replace(
+  return invitationText(w).replace(
     /\{(nombre|pareja|fecha|lugares)\}/g,
     (_, k) =>
       ({

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   templates,
+  customIndex,
   uid,
   capacity,
   dateLabel,
@@ -132,7 +133,7 @@ function Landing({ enter, account }) {
               [
                 MessageCircle,
                 "Previsualiza cada invitación",
-                "Elige entre diez mensajes y mira cómo lo recibirá cada familia en WhatsApp.",
+                "Elige una plantilla o escribe tu mensaje y mira cómo lo recibirá cada familia en WhatsApp.",
               ],
               [
                 Users,
@@ -654,7 +655,7 @@ function Messages({ w, save, cloud, notify }) {
           Plantilla de invitación
           <select value={design} onChange={(e) => D(+e.target.value)}>
             {templates.map(([s], i) => (
-              <option key={s} value={i}>
+              <option key={s} value={i} disabled={i === customIndex && !w.customMessages?.invite}>
                 {s}
               </option>
             ))}

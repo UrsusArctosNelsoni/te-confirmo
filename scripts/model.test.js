@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   capacity,
+  customIndex,
+  customError,
   review,
   mapping,
   sample,
@@ -32,13 +34,13 @@ test("import preserves compound names and reports invalid rows", () => {
     ["", "Teléfono duplicado", "Revisa el teléfono"],
   );
 });
-test("preview and schedule all ten designs per household", () => {
+test("preview and schedule all eleven presets per household", () => {
   const w = sample(),
     g = w.guests[0];
   process.env.META_TEMPLATE_NAMES = JSON.stringify(
     templates.map((_, i) => "invite_" + i),
   );
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < customIndex; i++) {
     w.design = i;
     assert.ok(invite(w, g).includes(g.name));
     assert.equal(payload(w, g, "invite").template.name, "invite_" + i);
@@ -52,7 +54,7 @@ test("preview and schedule all ten designs per household", () => {
 test("each media variant carries the RSVP buttons and correct header", () => {
   const w = sample(),
     g = w.guests[0];
-  assert.equal(templates.length, 10);
+  assert.equal(templates.length, 12);
   process.env.META_TEMPLATE_NAMES = JSON.stringify(
     templates.map((_, i) => ({
       none: "text" + i,
@@ -60,7 +62,7 @@ test("each media variant carries the RSVP buttons and correct header", () => {
       document: "doc" + i,
     })),
   );
-  for (let i = 0; i < 10; i++)
+  for (let i = 0; i < customIndex; i++)
     for (const kind of ["none", "image", "document"]) {
       w.design = i;
       w.templateMedia = {
@@ -162,7 +164,7 @@ test("stage selections drive Meta parameters and confirmation receipts per weddi
     process.env[legacy] = "legacy";
     process.env[key] = "[]";
     assert.equal(payload(w, g, kind).template.name, "legacy");
-    const names = stages[stage].options.map((_, i) => stage + i);
+    const names = stages[stage].options.slice(0, customIndex).map((_, i) => stage + i);
     process.env[key] = JSON.stringify(names);
     names.forEach((name, i) => {
       const wedding = { ...w, messageStyles: { [stage]: i } };
@@ -173,9 +175,36 @@ test("stage selections drive Meta parameters and confirmation receipts per weddi
     process.env[key] = "[]";
     assert.throws(() => payload({ ...w, messageStyles: { [stage]: 1 } }, g, kind), /aprobada/);
   }
-  for (const [i] of stages.thanks.options.entries()) {
+  for (const [i] of stages.thanks.options.slice(0, customIndex).entries()) {
     const body = stageMessage({ ...w, messageStyles: { thanks: i } }, g, "thanks").body;
     assert.ok(body.includes("1 lugar") && body.includes(w.couple) && body.includes(g.name));
     assert.ok(body.includes("Dieta:") && body.includes("Transporte:"));
   }
+});
+
+test("each stage has eleven presets and one independently editable wedding message", () => {
+  const w = sample(), g = w.guests[0];
+  for (const options of [templates, stages.followup.options, stages.reminder.options, stages.thanks.options]) {
+    assert.equal(options.length, 12);
+    assert.equal(new Set(options.map(([name]) => name)).size, 12);
+    assert.ok(options.slice(0, customIndex).every(([, body]) => body.trim()));
+    assert.equal(options[customIndex][0], "Personalizada");
+  }
+  w.design = customIndex;
+  w.messageStyles = { followup: customIndex, reminder: customIndex, thanks: customIndex };
+  w.customMessages = { invite: "Querida {nombre}, ven a celebrar con {pareja}.",
+    followup: "¿Nos acompañas, {nombre}?", reminder: "Tu destino: {ubicacion}.",
+    thanks: "Gracias por tus {confirmados}, {nombre}." };
+  assert.ok(customError("invite", "{sitio}"));
+  assert.ok(customError("reminder", "{nombre"));
+  assert.ok(customError("invite", "  "));
+  assert.equal(invite(w, g), "Querida " + g.name + ", ven a celebrar con " + w.couple + ".");
+  assert.ok(stageMessage(w, g, "thanks").body.includes("Gracias por tus 2 lugares, " + g.name));
+  process.env.META_CUSTOM_TEMPLATES = JSON.stringify(["invite", "followup", "reminder"].map(stage => ({
+    stage, media: "none", name: "approved_" + stage, text: w.customMessages[stage],
+  })));
+  for (const [stage, kind] of [["invite", "invite"], ["followup", "reminder1"], ["reminder", "directions"]])
+    assert.equal(payload(w, g, kind).template.name, "approved_" + stage);
+  assert.throws(() => payload({ ...w, customMessages: { ...w.customMessages, invite: "Otra versión" } }, g, "invite"), /aprobada/);
+  assert.throws(() => payload({ ...w, templateMedia: { [customIndex]: { kind: "image", url: "https://example.com/cover.jpg" } } }, g, "invite"), /aprobada/);
 });

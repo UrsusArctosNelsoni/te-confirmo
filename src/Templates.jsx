@@ -7,7 +7,7 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, question, details, invite, mediaFor } from "./model.js";
+import { templates, question, details, invite, mediaFor, customIndex, customFields, customError, dateLabel } from "./model.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import { db } from "./store.js";
 
@@ -22,6 +22,8 @@ const styles = [
   "Cercanas",
   "Festivas",
   "Modernas",
+  "Cercanas",
+  "Personalizadas",
 ];
 const samplePdf = "/samples/invitacion-maria-andres.pdf";
 const samplePdfUrl = () => new URL(samplePdf, window.location.origin).href;
@@ -137,7 +139,47 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
   );
 }
 
-function Editor({ w, index, save, user, close, Dialog }) {
+function TemplateArtwork({ w, media, index }) {
+  const uploaded = media.kind === "image" && media.url;
+  const cover = media.kind === "document" && media.url === samplePdfUrl();
+  const source = uploaded || (cover ? "/samples/invitacion-portada.png" : "/wedding.jpg");
+  const [failed, setFailed] = useState("");
+  const artwork = (uploaded || cover) && failed !== source;
+  return <div className={"templateArtwork art" + (index % 3) + (artwork ? " actualArtwork" : "")}>
+    <img src={failed === source ? "/wedding.jpg" : source} loading="lazy"
+      alt={artwork ? "Portada de la invitación" : ""}
+      onError={() => setFailed(source)} />
+    {!artwork && <div className="artCaption"><em>{w.couple}</em><span>{dateLabel(w.date)}</span></div>}
+  </div>;
+}
+
+function CustomCopy({ stage, value, change }) {
+  const ref = React.useRef(null);
+  const error = customError(stage, value);
+  function insert(field) {
+    const box = ref.current, token = "{" + field + "}";
+    const start = box.selectionStart, end = box.selectionEnd;
+    const next = value.slice(0, start) + token + value.slice(end);
+    if (next.length > 800) return;
+    change(next);
+    requestAnimationFrame(() => { box.focus(); box.setSelectionRange(start + token.length, start + token.length); });
+  }
+  return <div className="customCopy"><label>Tu mensaje
+    <textarea ref={ref} rows={5} maxLength={800} value={value}
+      onChange={e => change(e.target.value)} placeholder="Escribe con tus propias palabras…"/>
+    </label>
+    <div className="tokenChoices">{customFields[stage].map(field => <button type="button"
+      key={field} aria-label={"Insertar " + field} onClick={() => insert(field)}>{"{" + field + "}"}</button>)}</div>
+    <small>{value.length}/800 · Los campos se completan para cada invitado.</small>
+    {value && error && <p role="alert">{error}</p>}
+    {stage !== "thanks" && <small>Para enviarlo por WhatsApp, esta versión del texto requiere una plantilla aprobada.</small>}
+  </div>;
+}
+
+function Editor({ w, stage, index, save, user, close, Dialog }) {
+  const isInvite = stage === "invite";
+  const custom = index === customIndex;
+  const [copy, setCopy] = useState(w.customMessages?.[stage] || "");
   const [media, setMedia] = useState(mediaFor(w, index)),
     [person, setPerson] = useState(w.guests[0]?.id || ""),
     [error, setError] = useState(""),
@@ -149,8 +191,9 @@ function Editor({ w, index, save, user, close, Dialog }) {
   };
   const draft = {
     ...w,
-    design: index,
-    templateMedia: { ...w.templateMedia, [index]: media },
+    ...(isInvite ? { design: index, templateMedia: { ...w.templateMedia, [index]: media } }
+      : { messageStyles: { ...w.messageStyles, [stage]: index } }),
+    ...(custom && { customMessages: { ...w.customMessages, [stage]: copy.trim() } }),
   };
   async function upload(file) {
     if (!file) return;
@@ -210,10 +253,11 @@ function Editor({ w, index, save, user, close, Dialog }) {
     local ||
     /^https:\/\/[^\s/]+(?:\/|$)/i.test(media.url);
   return (
-    <Dialog title={templates[index][0]} close={close}>
+    <Dialog title={custom ? stages[stage].label + " personalizada" : templates[index][0]} close={close}>
       <div className="templateEditor">
         <div>
-          <label>
+          {custom && <CustomCopy stage={stage} value={copy} change={setCopy}/>}
+          {isInvite && <><label>
             Contenido de la invitación
             <select
               disabled={busy}
@@ -276,6 +320,7 @@ function Editor({ w, index, save, user, close, Dialog }) {
               {media.name && <small>Archivo: {media.name}</small>}
             </>
           )}
+          </>}
           <label>
             Destinatario de prueba
             <select
@@ -293,14 +338,17 @@ function Editor({ w, index, save, user, close, Dialog }) {
               ))}
             </select>
           </label>
-          <small>Prueba los botones sin cambiar la lista de invitados.</small>
+          {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
-        <InvitationPreview key={person + index} w={draft} g={g} media={media} />
+        {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
+          <div className="chat"><div className="chathead"><Flower2/> Te Confirmo <small>Vista previa</small></div>
+            <div className="bubble">{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage).body : "Tu mensaje aparecerá aquí."}</div>
+          </div>}
       </div>
       {error && <p role="alert">{error}</p>}
       <button
         className="primary"
-        disabled={busy || !valid}
+        disabled={busy || (isInvite && !valid) || (custom && !!customError(stage, copy))}
         onClick={async () => {
           setBusy(true);
           try {
@@ -335,11 +383,11 @@ export default function Gallery({ w, save, user, Dialog }) {
     .filter(
       (t) =>
         (group === "Todas" || styles[t.index] === group) &&
-        normalized(t.name + " " + t.text).includes(normalized(query.trim())),
+        normalized(t.name + " " + (t.index === customIndex ? w.customMessages?.invite || "" : t.text)).includes(normalized(query.trim())),
     );
   const example = w.guests[0] || { name: "María José", seats: 2 };
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
-    title, index, body: stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+    title, index, body: index === customIndex && !w.customMessages?.[stage] ? "Escribe tu propio mensaje para esta etapa." : stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
   })).filter(({ title, body }) => normalized(title + " " + body).includes(normalized(query.trim())));
   return (
     <section className="catalog">
@@ -367,17 +415,18 @@ export default function Gallery({ w, save, user, Dialog }) {
       {stage !== "invite" ? <div className="catalogGrid">
         {stageOptions.map(({ title, index, body }) => {
           const active = selection(w, stage) === index;
-          return <article key={title}><div className="templateInfo"><div className="sectionTop">
+          return <article key={title}><TemplateArtwork w={w} media={mediaFor(w)} index={index}/><div className="templateInfo"><div className="sectionTop">
             <h3>{title}</h3>{active && <small><Check size={14}/> En uso</small>}</div>
             <blockquote>{body}</blockquote>
-            <button disabled={active} onClick={() => save({ ...w, messageStyles: { ...w.messageStyles, [stage]: index } })}>
-              {active ? "Plantilla seleccionada" : "Usar " + title}</button>
+            {index === customIndex ? <button onClick={() => O(index)}>{w.customMessages?.[stage] ? "Editar mensaje" : "Personalizar"}</button>
+              : <button disabled={active} onClick={() => save({ ...w, messageStyles: { ...w.messageStyles, [stage]: index } })}>
+              {active ? "Plantilla seleccionada" : "Usar " + title}</button>}
           </div></article>;
         })}
         {!stageOptions.length && <p>No hay plantillas con esa búsqueda.</p>}
       </div> : <>
       <div className="catalogFilters">
-        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas"].map((c) => (
+        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
           <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
             {c}{" "}
             <small>
@@ -393,16 +442,7 @@ export default function Gallery({ w, save, user, Dialog }) {
           const m = mediaFor(w, index);
           return (
             <article key={index}>
-              <div className={"stationery tone" + (index % 5)}>
-                {m.kind === "image" && m.url ? (
-                  <img src={m.url} alt="Imagen seleccionada" />
-                ) : (
-                  <>
-                    <Flower2 size={23} />
-                    <em>{w.couple}</em>
-                  </>
-                )}
-              </div>
+              <TemplateArtwork w={w} media={m} index={index}/>
               <div className="templateInfo">
                 <div className="sectionTop">
                   <h3>{name}</h3>
@@ -413,7 +453,7 @@ export default function Gallery({ w, save, user, Dialog }) {
                   )}
                 </div>
                 <p>
-                  {invite(
+                  {index === customIndex && !w.customMessages?.invite ? "Escribe tu invitación y pruébala con los datos de tus invitados." : invite(
                     { ...w, design: index },
                     w.guests[0] || { name: "María José", seats: 2 },
                   )}
@@ -424,7 +464,7 @@ export default function Gallery({ w, save, user, Dialog }) {
                     onClick={() => O(index)}
                     aria-label={"Vista previa: " + name}
                   >
-                    Vista previa
+                    {index === customIndex ? "Personalizar" : "Vista previa"}
                   </button>
                 </div>
               </div>
@@ -438,6 +478,7 @@ export default function Gallery({ w, save, user, Dialog }) {
         <Editor
           w={w}
           user={user}
+          stage={stage}
           save={save}
           index={open}
           close={() => O(null)}
