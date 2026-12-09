@@ -1,4 +1,10 @@
-import { templates, details, mediaFor, seatLabel } from "../src/model.js";
+import {
+  templates,
+  details,
+  mediaFor,
+  seatLabel,
+  greetingName,
+} from "../src/model.js";
 import { createClient } from "@supabase/supabase-js";
 export const admin = () =>
   createClient(
@@ -91,7 +97,7 @@ export function payload(w, g, kind) {
       });
     }
     const fields = {
-      nombre: g.name,
+      nombre: greetingName(g),
       pareja: w.couple,
       fecha: when,
       lugares: seatLabel(g.seats),

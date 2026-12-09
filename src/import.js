@@ -3,16 +3,8 @@ export async function matrix(file) {
   if (!file || file.size > 8e6) throw Error("Elige un archivo de hasta 8 MB.");
   let rows;
   if (/\.xlsx$/i.test(file.name)) {
-    const { default: ExcelJS } = await import("exceljs");
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(await file.arrayBuffer());
-    const sheet = book.worksheets[0];
-    rows = [];
-    sheet?.eachRow((r) => {
-      rows.push(
-        Array.from({ length: r.cellCount }, (_, i) => r.getCell(i + 1).text),
-      );
-    });
+    const { default: readWorkbook } = await import("read-excel-file");
+    rows = await readWorkbook(file, {sheet: 1});
   } else if (/\.(csv|tsv)$/i.test(file.name)) {
     const result = Papa.parse(await file.text(), { skipEmptyLines: "greedy" });
     if (result.errors.some((x) => x.type === "Quotes"))

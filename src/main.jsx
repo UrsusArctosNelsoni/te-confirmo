@@ -197,6 +197,8 @@ function Dialog({ title, close, children }) {
   );
 }
 function Importer({ w, save, close }) {
+  const [corrections, setCorrections] = useState({}),
+    [page, setPage] = useState(0);
   const [rows, R] = useState(null),
     [map, M] = useState({}),
     [url, U] = useState(""),
@@ -208,6 +210,8 @@ function Importer({ w, save, close }) {
     try {
       const r = await fn();
       R(r);
+      setCorrections({});
+      setPage(0);
       M(mapping(r[0]));
     } catch (e) {
       E(e.message);
@@ -216,8 +220,8 @@ function Importer({ w, save, close }) {
     }
   }
   const data = React.useMemo(
-    () => (rows ? review(rows.slice(1), map, w.guests) : []),
-    [rows, map, w.guests],
+    () => (rows ? review(rows.slice(1), map, w.guests, corrections) : []),
+    [rows, map, w.guests, corrections],
   );
   const valid = data.filter((x) => !x.error);
   return (
@@ -257,6 +261,11 @@ function Importer({ w, save, close }) {
           >
             <Download size={16} /> Descargar plantilla
           </button>
+          <p>
+            <a href="/samples/guest-list.xlsx" download>
+              Descargar lista de prueba (.xlsx)
+            </a>
+          </p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -299,7 +308,11 @@ function Importer({ w, save, close }) {
                 {label}
                 <select
                   value={map[k]}
-                  onChange={(e) => M({ ...map, [k]: Number(e.target.value) })}
+                  onChange={(e) => {
+                    M({ ...map, [k]: Number(e.target.value) });
+                    setCorrections({});
+                    setPage(0);
+                  }}
                 >
                   <option value={-1}>
                     {k === "seats" ? "Usar 1 lugar" : "Omitir columna"}
@@ -316,18 +329,61 @@ function Importer({ w, save, close }) {
           <h3>
             {valid.length} listas · {data.length - valid.length} por revisar
           </h3>
+          <p>
+            Revisa la separación sugerida. Abre un nombre para corregirlo antes
+            de importar.
+          </p>
           <div className="scroll">
-            {data.slice(0, 100).map((x) => (
-              <div className="line" key={x.line}>
-                <span>
-                  {x.line} · {x.g.name || "Sin nombre"}
-                </span>
+            {data.slice(page * 20, (page + 1) * 20).map((x) => (
+              <details key={x.line}>
+                <summary>
+                  {x.g.originalName || "Sin nombre"} ·{" "}
+                  {x.error || x.g.seats + " lugar(es)"}
+                </summary>
                 <small>
-                  {x.error || x.g.phone + " · " + x.g.seats + " lugares"}
+                  Original: {x.g.originalName} · {x.g.phone} · {x.g.email}
                 </small>
-              </div>
+                <div className="formGrid">
+                  {Object.entries({
+                    firstName: "Primer nombre",
+                    additionalNames: "Otros nombres",
+                    firstSurname: "Primer apellido",
+                    secondSurname: "Segundo apellido",
+                  }).map(([key, label]) => (
+                    <label key={key}>
+                      {label}
+                      <input
+                        value={x.g[key]}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setCorrections((old) => ({
+                            ...old,
+                            [x.line - 2]: { ...old[x.line - 2], [key]: value },
+                          }));
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
             ))}
           </div>
+          {data.length > 20 && (
+            <div className="actions">
+              <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                Anterior
+              </button>
+              <span>
+                {page + 1} / {Math.ceil(data.length / 20)}
+              </span>
+              <button
+                disabled={(page + 1) * 20 >= data.length}
+                onClick={() => setPage(page + 1)}
+              >
+                Siguiente
+              </button>
+            </div>
+          )}
           <button className="plain" onClick={() => R(null)}>
             Elegir otro archivo
           </button>
@@ -467,6 +523,7 @@ function GuestForm({ g, save, close }) {
         <p>
           {g.phone} · {g.seats} lugares reservados
         </p>
+        {g.email && <p>{g.email}</p>}
         {g.lastReply && <blockquote>“{g.lastReply}”</blockquote>}
         <label>
           Respuesta
@@ -908,7 +965,12 @@ function App() {
                           onClick={() =>
                             download("confirmaciones.csv", [
                               [
-                                "Nombre",
+                                "Nombre completo",
+                                "Primer nombre",
+                                "Otros nombres",
+                                "Primer apellido",
+                                "Segundo apellido",
+                                "Correo electrónico",
                                 "WhatsApp",
                                 "Lugares",
                                 "Confirmados",
@@ -918,6 +980,11 @@ function App() {
                               ],
                               ...w.guests.map((g) => [
                                 g.name,
+                                g.firstName,
+                                g.additionalNames,
+                                g.firstSurname,
+                                g.secondSurname,
+                                g.email,
                                 g.phone,
                                 g.seats,
                                 g.confirmed,

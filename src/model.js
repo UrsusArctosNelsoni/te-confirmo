@@ -69,7 +69,7 @@ export function invite(w, g) {
     /\{(nombre|pareja|fecha|lugares)\}/g,
     (_, k) =>
       ({
-        nombre: g.name,
+        nombre: greetingName(g),
         pareja: w.couple,
         fecha: dateLabel(w.date),
         lugares: seatLabel(g.seats),
@@ -86,6 +86,7 @@ export function normalizePhone(value) {
 export const fields = {
   name: "Nombre / nombre completo",
   surname: "Apellidos",
+  email: "Correo electrónico",
   phone: "WhatsApp",
   seats: "Lugares reservados",
   diet: "Alimentación",
@@ -100,12 +101,16 @@ const aliases = {
     "full name",
     "first name",
   ],
+  email: ["email", "email address", "e-mail", "correo", "correo electronico"],
   surname: ["apellidos", "apellido", "last name", "surname"],
   phone: [
     "telefono",
     "celular",
     "whatsapp",
     "phone",
+    "phone number",
+    "mobile number",
+    "numero de telefono",
     "movil",
     "telefono celular",
   ],
@@ -116,6 +121,9 @@ const aliases = {
     "pases",
     "tickets",
     "seats",
+    "number of guests",
+    "guest count",
+    "numero de invitados",
     "invitados",
   ],
   diet: ["alimentacion", "dieta", "alergias", "dietary restrictions"],
@@ -135,11 +143,89 @@ export function mapping(header) {
     ]),
   );
 }
-export function review(rows, map, existing = []) {
+// A full name is inherently ambiguous. Keep the original and offer a correction at import.
+const particles = new Set([
+  "de",
+  "del",
+  "la",
+  "las",
+  "los",
+  "da",
+  "das",
+  "do",
+  "dos",
+  "van",
+  "von",
+  "der",
+  "den",
+  "di",
+]);
+const pairedGivenNames = new Set([
+  "ana sofia",
+  "ana maria",
+  "ana paula",
+  "maria jose",
+  "maria fernanda",
+  "maria luisa",
+  "maria elena",
+  "maria teresa",
+  "maria del carmen",
+  "maria de los angeles",
+  "jose luis",
+  "jose maria",
+  "jose antonio",
+  "jose de jesus",
+  "juan carlos",
+  "juan pablo",
+  "luis angel",
+  "luis miguel",
+]);
+function nameUnits(text) {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  const units = [];
+  for (let i = 0; i < tokens.length; i++) {
+    let unit = tokens[i];
+    while (i + 1 < tokens.length && particles.has(clean(tokens[i])))
+      unit += " " + tokens[++i];
+    units.push(unit);
+  }
+  return units;
+}
+export function splitName(raw, suppliedSurname = "") {
+  const comma = raw.split(",");
+  const inverted = comma.length === 2 && !suppliedSurname;
+  const givenText = inverted ? comma[1] : raw;
+  const units = nameUnits(givenText);
+  let family = nameUnits(suppliedSurname || (inverted ? comma[0] : ""));
+  if (!suppliedSurname && !inverted && units.length > 1) {
+    const knownPair = pairedGivenNames.has(clean(units.slice(0, 2).join(" ")));
+    const take = Math.min(2, Math.max(0, units.length - (knownPair ? 2 : 1)));
+    family = take ? units.splice(-take) : [];
+  }
+  return {
+    firstName: units[0] || "",
+    additionalNames: units.slice(1).join(" "),
+    firstSurname: family[0] || "",
+    secondSurname: family.slice(1).join(" "),
+  };
+}
+export const greetingName = (g) =>
+  [g.firstName, g.additionalNames].filter(Boolean).join(" ") || g.name;
+export function review(rows, map, existing = [], corrections = {}) {
   const seen = new Set(existing.map((g) => g.phone));
   return rows.map((row, i) => {
     const get = (k) => String(row[map[k]] ?? "").trim();
-    const name = [get("name"), get("surname")].filter(Boolean).join(" "),
+    const originalName = [get("name"), get("surname")]
+      .filter(Boolean)
+      .join(" ");
+    const parts = {
+      ...splitName(get("name"), get("surname")),
+      ...corrections[i],
+    };
+    const name = Object.values(parts)
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .join(" "),
       phone = normalizePhone(get("phone")),
       seats = Number(get("seats") || 1);
     const error = !name
@@ -158,6 +244,9 @@ export function review(rows, map, existing = []) {
       g: {
         id: uid(),
         name,
+        originalName,
+        ...parts,
+        email: get("email"),
         phone,
         seats,
         diet: get("diet"),

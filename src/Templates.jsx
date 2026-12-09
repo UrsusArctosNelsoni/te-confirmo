@@ -22,6 +22,8 @@ const styles = [
   "Festivas",
   "Modernas",
 ];
+const samplePdf = "/samples/invitacion-maria-andres.pdf";
+const samplePdfUrl = () => new URL(samplePdf, window.location.origin).href;
 const modeNames = {
   none: "Solo texto",
   image: "Imagen",
@@ -47,9 +49,34 @@ export function InvitationPreview({ w, g, media = mediaFor(w) }) {
               />
             )}
             {media.kind === "document" && media.url && (
-              <div className="filePreview">
-                <FileText />
-                <strong>{media.name || "Invitación.pdf"}</strong>
+              <div className="documentCard">
+                {media.url === samplePdfUrl() && (
+                  <img
+                    src="/samples/invitacion-portada.png"
+                    alt="Portada de la invitación de María y Andrés"
+                  />
+                )}
+                <div className="filePreview">
+                  <FileText />
+                  <strong>{media.name || "Invitación.pdf"}</strong>
+                  {(/^(https:\/\/|data:application\/pdf;base64,)/i.test(
+                    media.url,
+                  ) ||
+                    media.url === samplePdfUrl()) && (
+                    <a
+                      href={media.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      download={
+                        media.url.startsWith("data:")
+                          ? media.name || "Invitación.pdf"
+                          : undefined
+                      }
+                    >
+                      Ver PDF
+                    </a>
+                  )}
+                </div>
               </div>
             )}
             {invite(w, g)}
@@ -176,6 +203,7 @@ function Editor({ w, index, save, user, close, Dialog }) {
     /^data:(image\/(png|jpeg)|application\/pdf);base64,/.test(media.url);
   const valid =
     media.kind === "none" ||
+    (!user && media.url === samplePdfUrl()) ||
     local ||
     /^https:\/\/[^\s/]+(?:\/|$)/i.test(media.url);
   return (
@@ -199,6 +227,22 @@ function Editor({ w, index, save, user, close, Dialog }) {
               ))}
             </select>
           </label>
+          {media.kind === "document" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMedia({
+                  kind: "document",
+                  url: samplePdfUrl(),
+                  name: "Invitación · María y Andrés.pdf",
+                });
+                setError("");
+              }}
+            >
+              Usar PDF de prueba · 3 páginas
+            </button>
+          )}
           {media.kind !== "none" && (
             <>
               <label>

@@ -88,3 +88,65 @@ test("each media variant carries the RSVP buttons and correct header", () => {
   process.env.META_TEMPLATE_NAMES = "[]";
   assert.throws(() => payload(w, g, "invite"), /aprobada/);
 });
+test("non-template Excel headers, compound given names, surnames and overrides", () => {
+  const m = mapping([
+    "Full Name",
+    "Phone Number",
+    "Email Address",
+    "Number of Guests",
+    "Dietary Restrictions",
+  ]);
+  const names = [
+    "Ana Sofía de la Torre Ruiz",
+    "Juan Carlos Ruiz de León",
+    "María del Carmen López García",
+    "Pérez López, Ana",
+    "Marisol",
+    "Diego Pérez",
+    "Andrea García-López Vera",
+  ];
+  const rows = names.map((n, i) => [
+    n,
+    "+1 202-555-010" + i,
+    "test@example.com",
+    2,
+    "Vegetariana",
+  ]);
+  const data = review(rows, m);
+  assert.ok(
+    data.every(
+      (r) =>
+        !r.error &&
+        r.g.seats === 2 &&
+        r.g.diet === "Vegetariana" &&
+        r.g.email === "test@example.com",
+    ),
+  );
+  const parts = (g) => [
+    g.firstName,
+    g.additionalNames,
+    g.firstSurname,
+    g.secondSurname,
+  ];
+  assert.deepEqual(
+    data.map((r) => parts(r.g)),
+    [
+      ["Ana", "Sofía", "de la Torre", "Ruiz"],
+      ["Juan", "Carlos", "Ruiz", "de León"],
+      ["María", "del Carmen", "López", "García"],
+      ["Ana", "", "Pérez", "López"],
+      ["Marisol", "", "", ""],
+      ["Diego", "", "Pérez", ""],
+      ["Andrea", "", "García-López", "Vera"],
+    ],
+  );
+  const custom = review(
+    [["Eva Sol Ruiz", rows[0][1], "a@example.com", 1, ""]],
+    m,
+    [],
+    { 0: { additionalNames: "Sol", firstSurname: "Ruiz", secondSurname: "" } },
+  )[0].g;
+  assert.equal(custom.originalName, "Eva Sol Ruiz");
+  assert.equal(custom.name, "Eva Sol Ruiz");
+  assert.ok(invite(sample(), custom).includes("Eva Sol"));
+});

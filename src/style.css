@@ -788,3 +788,29 @@ button svg {
     padding: 6px 8px;
   }
 }
+
+.documentCard img {
+  display: block;
+  width: 100%;
+  max-height: 185px;
+  object-fit: contain;
+  background: #193e34;
+  border-radius: 9px;
+}
+.documentCard {
+  margin-bottom: 12px;
+}
+.filePreview a {
+  margin-left: auto;
+  text-decoration: underline;
+}
+.scroll details {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.scroll summary {
+  cursor: pointer;
+}
+.scroll details small {
+  overflow-wrap: anywhere;
+}
