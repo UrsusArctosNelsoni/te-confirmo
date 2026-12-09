@@ -1,25 +1,56 @@
 export const templates = [
   [
     "Clásica",
-    "Hola, {nombre}. {pareja} te invitan a celebrar su boda el {fecha}. Tienes {lugares} lugar(es) reservado(s). ¿Cuántas personas asistirán?",
+    "Hola, {nombre}. {pareja} te invitan a celebrar su boda el {fecha}. Hemos reservado {lugares} para tu invitación.",
   ],
   [
     "Cercana",
-    "¡Hola, {nombre}! Nos hará mucha ilusión verte en la boda de {pareja} el {fecha}. Reservamos {lugares} lugar(es) para ti. ¿Nos confirmas cuántos asistirán?",
+    "¡Hola, {nombre}! Nos hará mucha ilusión verte en la boda de {pareja} el {fecha}. Tenemos {lugares} para ti y los tuyos.",
   ],
   [
     "Formal",
-    "{nombre}, tenemos el gusto de invitarte al enlace de {pareja} el {fecha}. Hemos reservado {lugares} lugar(es). Agradecemos tu confirmación de asistencia.",
+    "{nombre}, tenemos el gusto de invitarte al enlace de {pareja} el {fecha}. Tu invitación contempla {lugares}.",
   ],
   [
     "Breve",
-    "¡Hola, {nombre}! Boda de {pareja} · {fecha}. Tu invitación incluye {lugares} lugar(es). ¿Cuántos confirmamos?",
+    "Hola, {nombre}. Boda de {pareja} · {fecha}. Tu invitación incluye {lugares}.",
   ],
   [
     "Festiva",
-    "¡Se casan {pareja}! {nombre}, te esperamos el {fecha} para celebrar. Hay {lugares} lugar(es) para ti. ¿Quién nos acompaña?",
+    "¡Se casan {pareja}! {nombre}, te esperamos el {fecha} para celebrar. Hay {lugares} para tu invitación.",
+  ],
+  [
+    "Jardín",
+    "{nombre}, acompáñanos a la boda de {pareja} el {fecha}. Entre flores y brindis te esperan {lugares}.",
+  ],
+  [
+    "Destino",
+    "¡Prepara el viaje, {nombre}! La boda de {pareja} será el {fecha}. Hemos reservado {lugares} para esta escapada.",
+  ],
+  [
+    "Íntima",
+    "{nombre}, queremos compartir este día contigo. En la boda de {pareja}, el {fecha}, guardamos {lugares} para tu invitación.",
+  ],
+  [
+    "Brindis",
+    "{nombre}, levantemos las copas por {pareja} el {fecha}. Tu invitación incluye {lugares} para celebrar juntos.",
+  ],
+  [
+    "Contemporánea",
+    "{nombre}, guarda la fecha. {pareja} celebran su boda el {fecha} y han reservado {lugares} para tu invitación.",
   ],
 ];
+export const question = "¿Confirmas tu asistencia?";
+export const details = (w) =>
+  [
+    w.venue,
+    w.link,
+    w.templateMedia?.[w.design] === undefined ? w.attachment : "",
+  ]
+    .filter(Boolean)
+    .join(" · ") || "Consulta los detalles con la pareja.";
+export const mediaFor = (w, design = w.design) =>
+  w.templateMedia?.[design] || { kind: "none", url: "" };
 export const uid = () => crypto.randomUUID();
 export function capacity(n) {
   return n <= 400 ? Math.max(100, Math.ceil(n / 100) * 100) : Math.max(500, n);
@@ -41,7 +72,7 @@ export function invite(w, g) {
         nombre: g.name,
         pareja: w.couple,
         fecha: dateLabel(w.date),
-        lugares: g.seats,
+        lugares: seatLabel(g.seats),
       })[k],
   );
 }
@@ -190,3 +221,5 @@ export function csvFile(rows) {
     '"';
   return "\uFEFF" + rows.map((r) => r.map(escape).join(",")).join("\r\n");
 }
+
+export const seatLabel = (n) => (n === 1 ? "1 lugar" : n + " lugares");

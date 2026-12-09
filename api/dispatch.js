@@ -29,6 +29,7 @@ export default async function handler(req, res) {
             .eq("phone", j.phone)
             .maybeSingle(),
         );
+        const countPrompt = j.kind.startsWith("count:");
         const end = new Date(
           (j.kind === "directions" ? w.date : w.deadline) + "T23:59:59-06:00",
         );
@@ -40,6 +41,18 @@ export default async function handler(req, res) {
           g.status === "Declinado"
         )
           return await finish("skipped", "Ineligible");
+        if (
+          countPrompt &&
+          (!g.awaitingCount ||
+            g.status !== "Pendiente" ||
+            Date.now() - Date.parse(g.lastReplyAt) >= 86400000)
+        )
+          return await finish(
+            "skipped",
+            "Seat count already resolved or expired",
+          );
+        if (g.awaitingCount && j.kind.startsWith("reminder"))
+          return await finish("skipped", "Awaiting seat count");
         if (j.kind === "directions" && g.status !== "Confirmado") {
           if (g.status === "Pendiente" || g.status === "Revisar") {
             checked(
@@ -62,12 +75,26 @@ export default async function handler(req, res) {
         )
           return await finish("skipped", "Service window or RSVP changed");
         if (
+          !countPrompt &&
           !["directions", "receipt"].includes(j.kind) &&
           g.status !== "Pendiente"
         )
           return await finish("skipped", "RSVP");
-        const body =
-          j.kind === "receipt"
+        const body = countPrompt
+          ? {
+              messaging_product: "whatsapp",
+              to: g.phone.slice(1),
+              type: "text",
+              text: {
+                body:
+                  "¡Gracias! ¿Cuántos lugares confirmas para la boda de " +
+                  w.couple +
+                  "? Responde con un número del 1 al " +
+                  g.seats +
+                  ".",
+              },
+            }
+          : j.kind === "receipt"
             ? {
                 messaging_product: "whatsapp",
                 to: g.phone.slice(1),

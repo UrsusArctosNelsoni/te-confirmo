@@ -35,6 +35,7 @@ import {
 } from "./model";
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
+import Gallery, { InvitationPreview } from "./Templates.jsx";
 import "./style.css";
 const money = (n) =>
   new Intl.NumberFormat("es-MX", {
@@ -128,7 +129,7 @@ function Landing({ enter, account }) {
               [
                 MessageCircle,
                 "Previsualiza cada invitación",
-                "Elige entre cinco mensajes y mira cómo lo recibirá cada familia en WhatsApp.",
+                "Elige entre diez mensajes y mira cómo lo recibirá cada familia en WhatsApp.",
               ],
               [
                 Users,
@@ -460,7 +461,7 @@ function GuestForm({ g, save, close }) {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await save(v)) close();
+          if (await save({ ...v, awaitingCount: false })) close();
         }}
       >
         <p>
@@ -655,20 +656,11 @@ function Messages({ w, save, cloud, notify }) {
             ))}
           </select>
         </label>
-        <div className="chat">
-          <div className="chathead">
-            <Flower2 /> Te Confirmo <small>WhatsApp Business</small>
-          </div>
-          <div className="bubble">
-            {g
-              ? invite({ ...w, design }, g)
-              : "Importa una invitación para ver el mensaje."}
-            {[w.venue, w.link, w.attachment].filter(Boolean).map((x, i) => (
-              <p key={i}>{x}</p>
-            ))}
-            <span>10:24 ✓✓</span>
-          </div>
-        </div>
+        <InvitationPreview
+          key={person + ":" + design}
+          w={{ ...w, design }}
+          g={g}
+        />
       </div>
     </div>
   );
@@ -881,7 +873,7 @@ function App() {
                   ))}
                 </div>
                 <div className="tabs">
-                  {["Invitados", "Mensajes"].map((x) => (
+                  {["Invitados", "Plantillas", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
                       key={x}
@@ -891,7 +883,15 @@ function App() {
                     </button>
                   ))}
                 </div>
-                {tab === "Mensajes" ? (
+                {tab === "Plantillas" ? (
+                  <Gallery
+                    key={w.id}
+                    w={w}
+                    save={save}
+                    user={screen === "cloud" ? session?.user : null}
+                    Dialog={Dialog}
+                  />
+                ) : tab === "Mensajes" ? (
                   <Messages
                     key={w.id}
                     w={w}

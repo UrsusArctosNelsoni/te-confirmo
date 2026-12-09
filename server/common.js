@@ -1,3 +1,4 @@
+import { templates, details, mediaFor, seatLabel } from "../src/model.js";
 import { createClient } from "@supabase/supabase-js";
 export const admin = () =>
   createClient(
@@ -57,19 +58,49 @@ export function payload(w, g, kind) {
     timeZone: "UTC",
   }).format(new Date(w.date + "T12:00Z"));
   let name, values;
+  const extras = [];
   if (kind === "invite") {
-    name = names[w.design];
-    const fields = [g.name, w.couple, when, String(g.seats)];
-    values =
-      w.design === 2
-        ? [fields[0], fields[1], fields[2], fields[3]]
-        : w.design === 4
-          ? [fields[1], fields[0], fields[2], fields[3]]
-          : fields;
-    values.push(
-      [w.venue, w.link, w.attachment].filter(Boolean).join(" · ") ||
-        "Consulta los detalles con la pareja.",
+    const media = mediaFor(w);
+    const variants = names[w.design];
+    name =
+      typeof variants === "string" && media.kind === "none"
+        ? variants
+        : variants?.[media.kind];
+    if (
+      !templates[w.design] ||
+      !["none", "image", "document"].includes(media.kind)
+    )
+      throw Error("Plantilla inválida.");
+    if (media.kind !== "none") {
+      const url = new URL(media.url);
+      if (url.protocol !== "https:")
+        throw Error("El archivo necesita una URL HTTPS.");
+      extras.push({
+        type: "header",
+        parameters: [
+          {
+            type: media.kind,
+            [media.kind]: {
+              link: url.href,
+              ...(media.kind === "document"
+                ? { filename: media.name || "Invitación.pdf" }
+                : {}),
+            },
+          },
+        ],
+      });
+    }
+    const fields = {
+      nombre: g.name,
+      pareja: w.couple,
+      fecha: when,
+      lugares: seatLabel(g.seats),
+    };
+    values = Array.from(
+      templates[w.design][1].matchAll(/\{(\w+)\}/g),
+      (m) => fields[m[1]],
     );
+    values.push(details(w));
   } else if (kind === "directions") {
     name = process.env.META_DIRECTIONS_TEMPLATE;
     values = [g.name, w.couple, [w.venue, w.link].filter(Boolean).join(" · ")];
@@ -86,10 +117,19 @@ export function payload(w, g, kind) {
       name,
       language: { code: process.env.META_TEMPLATE_LANGUAGE || "es_MX" },
       components: [
+        ...extras,
         {
           type: "body",
           parameters: values.map((text) => ({ type: "text", text })),
         },
+        ...(kind === "invite"
+          ? ["yes", "no"].map((answer, i) => ({
+              type: "button",
+              sub_type: "quick_reply",
+              index: String(i),
+              parameters: [{ type: "payload", payload: "rsvp_" + answer }],
+            }))
+          : []),
       ],
     },
   };

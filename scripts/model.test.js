@@ -31,13 +31,13 @@ test("import preserves compound names and reports invalid rows", () => {
     ["", "Teléfono duplicado", "Revisa el teléfono"],
   );
 });
-test("preview and schedule all five designs per household", () => {
+test("preview and schedule all ten designs per household", () => {
   const w = sample(),
     g = w.guests[0];
   process.env.META_TEMPLATE_NAMES = JSON.stringify(
     templates.map((_, i) => "invite_" + i),
   );
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     w.design = i;
     assert.ok(invite(w, g).includes(g.name));
     assert.equal(payload(w, g, "invite").template.name, "invite_" + i);
@@ -46,4 +46,45 @@ test("preview and schedule all five designs per household", () => {
   assert.equal(jobs.filter((x) => x.kind === "invite").length, 4);
   assert.equal(jobs.filter((x) => x.kind === "directions").length, 7);
   assert.equal(new Set(jobs.map((j) => j.guest + j.kind)).size, jobs.length);
+});
+
+test("each media variant carries the RSVP buttons and correct header", () => {
+  const w = sample(),
+    g = w.guests[0];
+  assert.equal(templates.length, 10);
+  process.env.META_TEMPLATE_NAMES = JSON.stringify(
+    templates.map((_, i) => ({
+      none: "text" + i,
+      image: "img" + i,
+      document: "doc" + i,
+    })),
+  );
+  for (let i = 0; i < 10; i++)
+    for (const kind of ["none", "image", "document"]) {
+      w.design = i;
+      w.templateMedia = {
+        [i]: {
+          kind,
+          url: "https://example.com/invite",
+          name: "Invitación.pdf",
+        },
+      };
+      const { components, name } = payload(w, g, "invite").template;
+      assert.equal(
+        name,
+        { none: "text", image: "img", document: "doc" }[kind] + i,
+      );
+      assert.deepEqual(
+        components
+          .filter((c) => c.type === "button")
+          .map((c) => c.parameters[0].payload),
+        ["rsvp_yes", "rsvp_no"],
+      );
+      assert.equal(
+        components.find((c) => c.type === "header")?.parameters[0].type,
+        kind === "none" ? undefined : kind,
+      );
+    }
+  process.env.META_TEMPLATE_NAMES = "[]";
+  assert.throws(() => payload(w, g, "invite"), /aprobada/);
 });

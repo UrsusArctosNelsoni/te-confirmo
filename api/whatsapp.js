@@ -39,6 +39,9 @@ export default async function handler(req, res) {
           continue;
         for (const m of v.messages || []) {
           const reply =
+            { rsvp_yes: "Sí", rsvp_no: "No" }[
+              m.button?.payload ?? m.interactive?.button_reply?.id
+            ] ||
             m.text?.body ||
             m.button?.text ||
             m.interactive?.button_reply?.title ||

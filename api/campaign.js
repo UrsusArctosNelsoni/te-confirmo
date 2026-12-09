@@ -1,13 +1,12 @@
+import { templates } from "../src/model.js";
 import { admin, enabled, checked, plan, payload } from "../server/common.js";
 import { purchase } from "../server/billing.js";
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   if (!enabled())
-    return res
-      .status(503)
-      .json({
-        error: "Conecta WhatsApp Business y configura los envíos en Vercel.",
-      });
+    return res.status(503).json({
+      error: "Conecta WhatsApp Business y configura los envíos en Vercel.",
+    });
   try {
     const db = admin();
     const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -50,7 +49,7 @@ export default async function handler(req, res) {
       w.rounds > 3 ||
       !Number.isInteger(w.design) ||
       w.design < 0 ||
-      w.design > 4
+      w.design >= templates.length
     )
       return res.status(400).json({ error: "Revisa la configuración." });
     const jobs = plan(w);
@@ -67,11 +66,9 @@ export default async function handler(req, res) {
     );
     return res.json({ count });
   } catch {
-    return res
-      .status(400)
-      .json({
-        error:
-          "Revisa las fechas, las plantillas aprobadas y la configuración de la campaña.",
-      });
+    return res.status(400).json({
+      error:
+        "Revisa las fechas, las plantillas aprobadas y la configuración de la campaña.",
+    });
   }
 }
