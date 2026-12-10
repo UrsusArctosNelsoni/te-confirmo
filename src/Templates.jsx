@@ -142,11 +142,12 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
 function TemplateArtwork({ w, media, index }) {
   const uploaded = media.kind === "image" && media.url;
   const cover = media.kind === "document" && media.url === samplePdfUrl();
-  const source = uploaded || (cover ? "/samples/invitacion-portada.png" : "/wedding.jpg");
+  const thumbnail = "/invitations/design-" + (index + 1) + ".webp";
+  const source = uploaded || (cover ? "/samples/invitacion-portada.png" : thumbnail);
   const [failed, setFailed] = useState("");
   const artwork = (uploaded || cover) && failed !== source;
   return <div className={"templateArtwork art" + (index % 3) + (artwork ? " actualArtwork" : "")}>
-    <img src={failed === source ? "/wedding.jpg" : source} loading="lazy"
+    <img src={failed === source ? thumbnail : source} loading="lazy"
       alt={artwork ? "Portada de la invitación" : ""}
       onError={() => setFailed(source)} />
     {!artwork && <div className="artCaption"><em>{w.couple}</em><span>{dateLabel(w.date)}</span></div>}
@@ -415,7 +416,7 @@ export default function Gallery({ w, save, user, Dialog }) {
       {stage !== "invite" ? <div className="catalogGrid">
         {stageOptions.map(({ title, index, body }) => {
           const active = selection(w, stage) === index;
-          return <article key={title}><TemplateArtwork w={w} media={mediaFor(w)} index={index}/><div className="templateInfo"><div className="sectionTop">
+          return <article key={title}><div className="templateInfo"><div className="sectionTop">
             <h3>{title}</h3>{active && <small><Check size={14}/> En uso</small>}</div>
             <blockquote>{body}</blockquote>
             {index === customIndex ? <button onClick={() => O(index)}>{w.customMessages?.[stage] ? "Editar mensaje" : "Personalizar"}</button>
