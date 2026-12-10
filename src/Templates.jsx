@@ -1,3 +1,4 @@
+import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
 import React, { useState } from "react";
 import {
   Check,
@@ -45,10 +46,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
     } finally { setBusy(false); }
   }
   return (
-    <div className="chat">
-      <div className="chathead">
-        <Flower2 /> Te Confirmo <small>Vista previa</small>
-      </div>
+    <ChatPreviewFrame scrollKey={answer && answer + (confirmed ?? "")}>
       {g ? (
         <>
           <div className="bubble">
@@ -113,6 +111,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
               ))}
             </div>
           </div>
+          {answer && !legacyPage && <p className="tcAnswer">{answer}{confirmed > 0 && g.seats > 1 ? " · " + confirmed + " de " + g.seats : ""}</p>}
           {answer && (
             <div role="status" className="replyTrial">
               {confirmed === 0 ? "Asistencia declinada."
@@ -135,7 +134,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
       ) : (
         <p>Importa un contacto para probar la invitación.</p>
       )}
-    </div>
+    </ChatPreviewFrame>
   );
 }
 
@@ -342,9 +341,9 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
-          <div className="chat"><div className="chathead"><Flower2/> Te Confirmo <small>Vista previa</small></div>
+          <ChatPreviewFrame>
             <div className="bubble">{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage).body : "Tu mensaje aparecerá aquí."}</div>
-          </div>}
+          </ChatPreviewFrame>}
       </div>
       {error && <p role="alert">{error}</p>}
       <button

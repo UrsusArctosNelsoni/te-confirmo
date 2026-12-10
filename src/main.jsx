@@ -41,6 +41,8 @@ import Profile from "./Profile.jsx";
 import { plan } from "./schedule.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
+import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
+import MarketingV2 from "./MarketingV2.jsx";
 const money = (n) =>
   new Intl.NumberFormat("es-MX", {
     style: "currency",
@@ -741,14 +743,16 @@ function Messages({ w, save, cloud, notify }) {
               guests: w.guests.map((guest) => guest.id === g.id ? { ...guest, confirmed,
                 status: confirmed ? "Confirmado" : "Declinado", awaitingCount: false } : guest),
             }) : undefined}/>
-        </> : g ? <div className="chat"><div className="chathead"><Flower2/> Te Confirmo <small>Vista previa</small></div>
+        </> : g ? <ChatPreviewFrame>
           <div className="bubble">{stageMessage(w, { ...g, confirmed: g.confirmed || g.seats }, stage).body}</div>
-          <small>{stages[stage].audience}</small></div> : <p>Importa un contacto para ver el mensaje.</p>}
+          <small>{stages[stage].audience}</small></ChatPreviewFrame> : <p>Importa un contacto para ver el mensaje.</p>}
 
       </div>
     </div>
   );
 }
+const HomePage = legacyPage ? Landing : MarketingV2;
+
 function App() {
   const [session, S] = useState(null),
     [screen, A] = useState("home"),
@@ -881,7 +885,7 @@ function App() {
   return (
     <>
       {screen === "home" ? (
-        <Landing
+        <HomePage
           enter={demo}
           account={async () => {
             if (session) {
