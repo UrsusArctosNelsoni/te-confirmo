@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ArrowDown, ArrowRight, Check, ChevronDown, Flower2, ListChecks, Menu, MessageCircle, Sheet, X } from "lucide-react";
+import { eventExamples } from "./events.js";
 import PhoneDemo from "./PhoneDemo.jsx";
 import "./marketing-v2.css";
 
@@ -31,6 +32,7 @@ function Brand() {
 export default function MarketingV2({ enter, account }) {
   const [role, setRole] = useState("planner");
   const [menu, setMenu] = useState(false);
+  const [event, setEvent] = useState(eventExamples[0]);
   const [contacts, setContacts] = useState("180");
   const count = Number(contacts);
   const validCount = Number.isSafeInteger(count) && count > 0;
@@ -49,12 +51,12 @@ export default function MarketingV2({ enter, account }) {
       <section className="mv-shell mv-hero" aria-labelledby="mv-title">
         <div className="mv-hero-copy">
           <p className="mv-kicker"><span className="mv-hairline"/>Confirmaciones por WhatsApp</p>
-          <h1 id="mv-title">Tú organizas.<br/><em>Ellos confirman.</em></h1>
-          <p className="mv-intro">De tu lista de Excel al número final de asistentes. Envía la invitación, da seguimiento y descubre cuántos lugares ocupará cada familia.</p>
+          <h1 id="mv-title">{event.lead}<br/><em>{event.accent}</em></h1>
+          <p className="mv-intro">{event.intro}</p>
           <div className="mv-actions"><button className="mv-primary" onClick={enter}>Explorar la demo <ArrowRight size={17}/></button><a className="mv-link" href="#proceso">Ver cómo funciona <ArrowDown size={15}/></a></div>
-          <div className="mv-eventline"><span>Bodas</span><i/> <span>XV años</span><i/> <span>Cumpleaños</span><i/> <span>Eventos privados</span></div>
+          <div className="mv-eventline" role="group" aria-label="Tipo de evento">{eventExamples.map(item => <button type="button" key={item.label} aria-pressed={event === item} onClick={() => setEvent(item)}>{item.label}</button>)}</div>
         </div>
-        <div className="mv-theater"><img src="/wedding.jpg" alt="" className="mv-theater-photo" fetchPriority="high"/><div className="mv-screenarea"><PhoneDemo/></div></div>
+        <div className="mv-theater"><img key={event.label} src={event.photo} onError={e => { e.currentTarget.onerror = null; const fallback = `/invitations/design-${event.design}.webp`; if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback; }} alt="" className="mv-theater-photo" fetchPriority="high"/><div className="mv-screenarea"><PhoneDemo key={event.label} event={event}/></div></div>
       </section>
       <section id="proceso" className="mv-workflow"><div className="mv-shell">
         <div className="mv-section-heading"><p className="mv-kicker">Cómo funciona</p><h2>De la primera invitación <em>al último sí.</em></h2></div>

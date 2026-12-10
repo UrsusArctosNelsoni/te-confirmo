@@ -126,3 +126,8 @@
 .mv-brand {font-size:28px;}
 .mv-calculator {padding:18px;}
 }
+
+.mv-eventline {gap:6px;max-width:none;}
+.mv-eventline button {font:inherit;cursor:pointer;border:1px solid var(--stroke);color:var(--quiet);padding:7px 11px;border-radius:99px;background:transparent;}
+.mv-eventline button[aria-pressed="true"] {color:#fff;background:#244939;border-color:#244939;}
+.mv-eventline button:focus-visible {outline:2px solid #427961;outline-offset:3px;}
