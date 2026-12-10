@@ -131,3 +131,6 @@
 .mv-eventline button {font:inherit;cursor:pointer;border:1px solid var(--stroke);color:var(--quiet);padding:7px 11px;border-radius:99px;background:transparent;}
 .mv-eventline button[aria-pressed="true"] {color:#fff;background:#244939;border-color:#244939;}
 .mv-eventline button:focus-visible {outline:2px solid #427961;outline-offset:3px;}
+
+.mv-head-actions .mv-signup{padding:10px 16px;font-size:14px;white-space:nowrap}
+@media(max-width:540px){.mv-header .mv-shell{width:calc(100% - 20px)}.mv-navwrap{gap:5px}.mv-header .mv-brand{font-size:21px;gap:3px}.mv-header .mv-brand svg{width:20px}.mv-head-actions{gap:3px}.mv-page .mv-head-actions .mv-login,.mv-head-actions .mv-signup{font-size:12px;padding:8px}.mv-head-actions .mv-signup svg{display:none}.mv-page .mv-head-actions .mv-menu{padding:4px}}

@@ -45,7 +45,7 @@ export default function MarketingV2({ enter, account }) {
       <nav className={'mv-navlinks' + (menu ? ' is-open' : '')} id="mv-links" aria-label="Secciones de la página">
         {[["Cómo funciona","proceso"],["Para quién","personas"],["Paquetes","paquetes"]].map(([label,id])=><a key={id} href={'#'+id} onClick={()=>setMenu(false)}>{label}</a>)}
       </nav>
-      <div className="mv-head-actions"><button type="button" className="mv-login" onClick={account}>Mi cuenta</button><button type="button" className="mv-menu" aria-controls="mv-links" aria-expanded={menu} aria-label={menu ? "Cerrar menú" : "Abrir menú"} onClick={()=>setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button></div>
+      <div className="mv-head-actions"><button type="button" className="mv-login" onClick={account}>Iniciar sesión</button><button type="button" className="mv-primary mv-signup" onClick={enter}>Crear cuenta <ArrowRight size={15}/></button><button type="button" className="mv-menu" aria-controls="mv-links" aria-expanded={menu} aria-label={menu ? "Cerrar menú" : "Abrir menú"} onClick={()=>setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button></div>
     </div></header>
     <main className="mv-main">
       <section className="mv-shell mv-hero" aria-labelledby="mv-title">
@@ -53,7 +53,7 @@ export default function MarketingV2({ enter, account }) {
           <p className="mv-kicker"><span className="mv-hairline"/>Confirmaciones por WhatsApp</p>
           <h1 id="mv-title">{event.lead}<br/><em>{event.accent}</em></h1>
           <p className="mv-intro">{event.intro}</p>
-          <div className="mv-actions"><button className="mv-primary" onClick={enter}>Explorar la demo <ArrowRight size={17}/></button><a className="mv-link" href="#proceso">Ver cómo funciona <ArrowDown size={15}/></a></div>
+          <div className="mv-actions"><button className="mv-primary" onClick={enter}>Crear mi cuenta <ArrowRight size={17}/></button><a className="mv-link" href="#proceso">Ver cómo funciona <ArrowDown size={15}/></a></div>
           <div className="mv-eventline" role="group" aria-label="Tipo de evento">{eventExamples.map(item => <button type="button" key={item.label} aria-pressed={event === item} onClick={() => setEvent(item)}>{item.label}</button>)}</div>
         </div>
         <div className="mv-theater"><img key={event.label} src={event.photo} onError={e => { e.currentTarget.onerror = null; const fallback = `/invitations/design-${event.design}.webp`; if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback; }} alt="" className="mv-theater-photo" fetchPriority="high"/><div className="mv-screenarea"><PhoneDemo key={event.label} event={event}/></div></div>
@@ -65,7 +65,7 @@ export default function MarketingV2({ enter, account }) {
       <section id="personas" className="mv-shell mv-audiences">
         <div className="mv-audience-copy"><p className="mv-kicker">Tu espacio de organización</p>
           <div className="mv-choice" role="group" aria-label="Elige tu perfil">{[["planner","Soy planner"],["family","Organizo mi evento"]].map(([key,label])=><button key={key} aria-pressed={role===key} onClick={()=>setRole(key)}>{label}</button>)}</div>
-          <h2>{audience.title}</h2><p>{audience.description}</p><button className="mv-textbtn" onClick={enter}>Probar el panel <ArrowRight size={16}/></button>
+          <h2>{audience.title}</h2><p>{audience.description}</p><button className="mv-textbtn" onClick={enter}>Crear mi espacio <ArrowRight size={16}/></button>
         </div>
         <div className="mv-guestcard" aria-label="Ejemplo de lista de invitados"><div className="mv-guestimage" style={{backgroundImage:'url(/invitations/design-'+(role==="planner"?11:5)+'.webp)'}}/><div className="mv-guestbody"><small>Ejemplo de lista</small><h3>{audience.heading}</h3><div className="mv-guestrow mv-tablehead"><span>Invitación</span><span>Lugares</span><span>Estado</span></div>{audience.rows.map(([name,seats,status])=><div className="mv-guestrow" key={name}><strong>{name}</strong><span>{seats}</span><span className={'mv-status '+(status==="Pendiente"?'mv-pending':'')}><i/>{status}</span></div>)}</div></div>
       </section>
@@ -74,15 +74,15 @@ export default function MarketingV2({ enter, account }) {
         <div className="mv-calculator"><label htmlFor="mv-count">¿A cuántos contactos vas a invitar?</label><input id="mv-count" type="number" value={contacts} min="1" step="1" onChange={e=>setContacts(e.target.value)} inputMode="numeric"/>
           <div className="mv-tierlist" aria-label="Tamaños de paquete">{tiers.map(t=><span key={t} className={t===recommended?"selected":""}>{tierLabel(t)}</span>)}</div>
           <div className="mv-recommend" role="status">{validCount ? <><Check size={16}/> Paquete de {tierLabel(recommended)} invitaciones</> : "Ingresa un número entero mayor a cero."}</div>
-          <button className="mv-primary" onClick={account}>Crear mi cuenta <ArrowRight size={16}/></button>
+          <button className="mv-primary" onClick={enter}>Crear mi cuenta <ArrowRight size={16}/></button>
         </div>
       </div></section>
       <section className="mv-shell mv-faq"><h2>Antes de <em>enviar.</em></h2><div>{[
         ["¿Se puede confirmar solo una parte de los lugares?","Sí. Si una familia tiene varios lugares, puede indicar cuántos ocupará. La lista registra esa cantidad para el conteo final."],
         ["¿Qué pasa si alguien sigue sin responder?","Puedes preparar seguimientos para los invitados pendientes y elegir cuántas rondas enviar antes de la fecha límite."],
-        ["¿Puedo probar el recorrido antes de enviar invitaciones?","Sí. En la demo puedes elegir tu perfil, revisar una invitación y simular una respuesta con datos de ejemplo."],
+        ["¿Puedo probar el recorrido antes de enviar invitaciones?","Sí. Desde tu espacio puedes revisar una invitación y probar las respuestas antes de programar los mensajes."],
       ].map(([q,a])=><details key={q}><summary>{q}<ChevronDown size={17}/></summary><p>{a}</p></details>)}</div></section>
     </main>
-    <footer className="mv-footer"><div className="mv-shell"><a href="#inicio" aria-label="Volver al inicio"><Brand/></a><div><a href="/?version=1">Ver versión anterior</a><button onClick={enter}>Explorar la demo <ArrowRight size={15}/></button></div></div></footer>
+    <footer className="mv-footer"><div className="mv-shell"><a href="#inicio" aria-label="Volver al inicio"><Brand/></a><div><button onClick={enter}>Crear mi cuenta <ArrowRight size={15}/></button></div></div></footer>
   </div>;
 }

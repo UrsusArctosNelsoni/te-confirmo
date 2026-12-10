@@ -51,6 +51,7 @@ import { plan } from "./schedule.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
+import AccountEntry from "./AccountEntry.jsx";
 import MarketingV2 from "./MarketingV2.jsx";
 const money = (n) =>
   new Intl.NumberFormat("es-MX", {
@@ -58,7 +59,8 @@ const money = (n) =>
     currency: "MXN",
     maximumFractionDigits: 0,
   }).format(n);
-const previewKey = "te-confirmo.preview.v1";
+const previewKey = legacyPage ? "te-confirmo.preview.v1" : "te-confirmo.local-account.v1";
+const workspaceKey = chosen => chosen === "planner" ? previewKey : previewKey + ".individual";
 function download(name, rows) {
   const url = URL.createObjectURL(
     new Blob([csvFile(rows)], { type: "text/csv;charset=utf-8" }),
@@ -650,7 +652,7 @@ function Messages({ w, save, cloud, notify }) {
         <small>
           {cloud
             ? "Los envíos usan la última configuración guardada."
-            : "Demo local · Los cobros y envíos se simulan en este dispositivo."}
+            : "Los cobros y envíos de este espacio se simulan en este dispositivo."}
         </small>
             <button disabled={busy || !g} onClick={pay}>
               Revisar paquete de {capacity(w.guests.length)} invitaciones
@@ -744,7 +746,7 @@ function App() {
     return () => clearTimeout(t);
   }, [msg]);
   useEffect(() => {
-    if (!db) return;
+    if (!db || !legacyPage) return;
     const { data } = db.auth.onAuthStateChange((event, nextSession) => {
       S(nextSession);
       if (event === "SIGNED_OUT") { A("home"); L([]); D(""); setRole(""); editProfile(false); }
@@ -766,6 +768,32 @@ function App() {
       active = false;
     };
   }, [session?.user.id]);
+  function openLocalWorkspace(chosen) {
+    const stored = JSON.parse(localStorage.getItem(workspaceKey(chosen)) || "[]");
+    const events = Array.isArray(stored) ? stored : [];
+    setRole(chosen); L(events); I(events[0]?.id || ""); setOverview(true); setPortfolioFilter("Todos");
+    editProfile(false); T("Invitados"); A("local");
+    D(chosen === "individual" && !events.length ? "new" : "");
+  }
+  useEffect(() => {
+    if (legacyPage) return;
+    function route() {
+      D(""); N("");
+      const path=window.location.hash;
+      if (path === "#/registro" || path === "#/ingresar") { A(path === "#/registro" ? "signup" : "login"); return; }
+      if (path === "#/perfil") { A("local"); L([]); I(""); setRole(""); editProfile(true); return; }
+      if (path === "#/espacio") {
+        try {
+          const chosen=sessionStorage.getItem(previewKey+".session");
+          if (chosen === "planner" || chosen === "individual") { openLocalWorkspace(chosen); return; }
+        } catch { notify("No se pudo abrir el espacio guardado en este navegador."); }
+        window.location.replace("#/ingresar"); return;
+      }
+      A("home"); editProfile(false);
+    }
+    route(); window.addEventListener("hashchange",route);
+    return ()=>window.removeEventListener("hashchange",route);
+  },[]);
   function openCloud(ls, user) {
     const stored = user.user_metadata?.teConfirmoRole;
     const chosen = stored === "planner" || (stored === "individual" && ls.length <= 1) ? stored : "";
@@ -808,6 +836,12 @@ function App() {
   }
   async function chooseProfile(chosen) {
     try {
+      if (screen === "local") {
+        sessionStorage.setItem(previewKey+".session",chosen);
+        if (window.location.hash === "#/espacio") openLocalWorkspace(chosen);
+        else window.location.hash="/espacio";
+        return;
+      }
       if (screen === "demo") { openDemoRole(chosen); return; }
       if (chosen === "individual" && list.length > 1) throw Error("Esta cuenta administra varias bodas.");
       const { error } = await db.auth.updateUser({ data: { teConfirmoRole: chosen } });
@@ -825,7 +859,7 @@ function App() {
       const ls = list.some((x) => x.id === v.id)
         ? list.map((x) => (x.id === v.id ? v : x))
         : [v, ...list];
-      if (screen === "demo")
+      if (screen === "demo" || screen === "local")
         localStorage.setItem(role === "planner" ? previewKey : previewKey + ".individual", JSON.stringify(ls));
       L(ls);
       I(v.id);
@@ -857,8 +891,9 @@ function App() {
     <>
       {screen === "home" ? (
         <HomePage
-          enter={demo}
+          enter={legacyPage ? demo : ()=>{window.location.hash="/registro";}}
           account={async () => {
+            if (!legacyPage) { window.location.hash="/ingresar"; return; }
             if (session) {
               try {
                 const ls = await loadCloud();
@@ -869,20 +904,21 @@ function App() {
             } else D("account");
           }}
         />
-      ) : (
+      ) : screen === "signup" || screen === "login" ? <AccountEntry mode={screen}/> : (
         <>
           <header>
-            <button className="brandBtn" onClick={() => A("home")}>
+            <button className="brandBtn" onClick={() => legacyPage ? A("home") : window.location.hash="inicio"}>
               <Logo />
             </button>
             <nav className="workspaceNav">
               {role && role !== "planner" && !editingProfile && <button onClick={() => editProfile(true)}>Mi perfil</button>}
               <span className="pill">
-                {screen === "cloud" ? "Mi cuenta" : "Demo local"}
+                {screen === "cloud" ? "Mi cuenta" : screen === "local" ? "Mi espacio" : "Demo local"}
               </span>
               <button
                 onClick={async () => {
                   if (screen === "cloud") await db.auth.signOut();
+                  if (screen === "local") { sessionStorage.removeItem(previewKey+".session");window.location.hash="inicio"; }
                   L([]);
                   A("home");
                 }}
