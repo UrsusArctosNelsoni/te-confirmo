@@ -112,6 +112,18 @@ export function normalizePhone(value) {
   if (/^52\d{10}$/.test(n)) return "+" + n;
   return /^\+[1-9]\d{7,14}$/.test(n) ? n : "";
 }
+export function displayPhone(value) {
+  const number = normalizePhone(value);
+  if (/^\+52\d{10}$/.test(number)) {
+    const local = number.slice(3);
+    const area = /^(33|55|56|81)/.test(local) ? 2 : 3;
+    return "+52 " + local.slice(0, area) + " " + local.slice(area, -4) + " " + local.slice(-4);
+  }
+  if (/^\+1\d{10}$/.test(number)) {
+    return "+1 " + number.slice(2, 5) + " " + number.slice(5, 8) + " " + number.slice(8);
+  }
+  return value || "";
+}
 export const fields = {
   name: "Nombre / nombre completo",
   surname: "Apellidos",

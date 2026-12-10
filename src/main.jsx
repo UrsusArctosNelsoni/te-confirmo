@@ -27,6 +27,7 @@ import {
   uid,
   capacity,
   dateLabel,
+  displayPhone,
   invite,
   fields,
   mapping,
@@ -480,7 +481,7 @@ function GuestForm({ g, save, close }) {
         }}
       >
         <p>
-          {g.phone} · {g.seats} lugares reservados
+          {displayPhone(g.phone)} · {g.seats} lugares reservados
         </p>
         {g.email && <p>{g.email}</p>}
         {g.lastReply && <blockquote>“{g.lastReply}”</blockquote>}

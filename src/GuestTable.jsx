@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Plus } from "lucide-react";
-import { review, splitName } from "./model.js";
+import { Plus, Trash2 } from "lucide-react";
+import { displayPhone, review, splitName } from "./model.js";
 import { db } from "./store.js";
 import { plan } from "./schedule.js";
 import "./guest-table.css";
@@ -51,7 +51,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       family:[parts.firstSurname,parts.secondSurname].filter(Boolean).join(" "),
       delivery:states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
   }).filter(g => (!rsvp || rsvp === g.status) && (!delivery || delivery === g.delivery) &&
-    normalize([g.name,g.phone,g.email].join(" ")).includes(normalize(search)));
+    (normalize([g.name,g.phone,displayPhone(g.phone),g.email].join(" ")).includes(normalize(search)) || (/^[+\d\s().-]+$/.test(search) && g.phone.includes(search.replace(/[^\d]/g,"")))));
   if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
   async function add(e) {
     e.preventDefault();
@@ -64,6 +64,17 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     try { if (await save({...w,guests:[g,...w.guests]})) {
       setDraft(null); setError(""); setSearch(""); setRsvp(""); setDelivery(""); setSort({key:"",dir:1});
     } } finally { setBusy(false); }
+  }
+  async function removeGuest(g) {
+    if (busy || !window.confirm("¿Eliminar a " + g.name + " de la lista de invitados?")) return;
+    setBusy(true);
+    try {
+      await save({ ...w, guests:w.guests.filter(guest => guest.id !== g.id) });
+    } finally { setBusy(false); }
+  }
+  function trash(label, action) {
+    return <span className="guestTrashZone"><button type="button" className="guestTrash" aria-label={label}
+      title={label} disabled={busy} onClick={action}><Trash2 size={16} aria-hidden="true"/></button></span>;
   }
   async function send() {
     if (busy || !targets.length) return;
@@ -95,12 +106,27 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     <form id="newGuestRow" onSubmit={add}/>
     <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button></th>)}<th>Acciones</th></tr></thead>
-    <tbody>{draft && <tr>{["given","family","phone","seats"].map((key,i)=><td key={key}><input form="newGuestRow" aria-label={columns[i][1]} placeholder={columns[i][1]}
-      autoFocus={i===0} required={key!=="family"} type={key==="seats"?"number":key==="phone"?"tel":"text"} min={key==="seats"?1:undefined} max={key==="seats"?999:undefined}
-      value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></td>)}<td>Sin enviar</td><td>Pendiente</td><td>0</td>
-      <td><button form="newGuestRow" disabled={busy}>Guardar</button><button disabled={busy} onClick={()=>{setDraft(null);setError("");}}>Cancelar</button></td></tr>}
-    {rows.map(g=><tr key={g.id}>{columns.map(([key])=><td key={key}>{key==="status"?<span className={"state "+g.status}>{g.status}</span>:g[key] || (g[key]===0 ? 0:"—")}</td>)}
-      <td><button aria-label={"Revisar a "+g.name} onClick={()=>edit(g.original)}><ArrowUpRight size={15}/></button></td></tr>)}</tbody></table></div>
+    <tbody>{draft && <tr className="guestDraft">
+      {["given","family","phone"].map((key,i) => <td key={key}>
+        <input form="newGuestRow" className="guestCellEditor" aria-label={columns[i][1]}
+          placeholder={key === "phone" ? "+52 55 1234 5678" : columns[i][1]} autoFocus={i===0}
+          required={key!=="family"} type={key==="phone" ? "tel":"text"}
+          value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}
+          onBlur={key==="phone" ? () => setDraft(current=>current && ({...current,phone:displayPhone(current.phone)})) : undefined}/>
+      </td>)}
+      <td><select form="newGuestRow" className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
+        onChange={e=>setDraft({...draft,seats:e.target.value})}>
+        {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></td>
+      <td>Sin enviar</td><td>Pendiente</td><td>0</td>
+      <td><div className="guestRowActions"><button form="newGuestRow" className="guestSave" disabled={busy}>Guardar</button>
+        {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
+    </tr>}
+    {rows.map(g=><tr key={g.id}>{columns.map(([key])=><td key={key} className={key==="phone"?"guestPhone":undefined}>
+      {key==="status" ? <span className={"state "+g.status}>{g.status}</span>
+        : key==="given" ? <button type="button" className="guestName" aria-label={"Revisar a "+g.name} onClick={()=>edit(g.original)}>{g.given}</button>
+        : key==="phone" ? displayPhone(g.phone) : g[key] || (g[key]===0 ? 0:"—")}
+      </td>)}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
+    </tr>)}</tbody></table></div>
     {error && <p role="alert">{error}</p>}{!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}
   </div>;
 }
