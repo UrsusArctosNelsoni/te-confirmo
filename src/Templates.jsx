@@ -1,3 +1,4 @@
+import "./template-choices.css";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
 import React, { useState } from "react";
@@ -215,23 +216,10 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       <div className="templateEditor">
         <div>
           {custom && <CustomCopy stage={stage} value={copy} change={setCopy}/>}
-          {isInvite && <><label>
-            Contenido de la invitación
-            <select
-              disabled={busy}
-              value={media.kind}
-              onChange={(e) => {
-                setMedia({ kind: e.target.value, url: "", name: "" });
-                setError("");
-              }}
-            >
-              {Object.entries(modeNames).map(([v, k]) => (
-                <option value={v} key={v}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isInvite && <><fieldset className="tcChoiceGroup"><legend>Contenido de la invitación</legend>
+            <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
+              aria-pressed={media.kind===kind} onClick={()=>{if(media.kind!==kind){setMedia({kind,url:"",name:""});setError("");}}}>{label}</button>)}</div>
+          </fieldset>
           {media.kind === "document" && (
             <button
               type="button"
@@ -279,23 +267,11 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             </>
           )}
           </>}
-          <label>
-            Destinatario de prueba
-            <select
-              aria-label="Destinatario de prueba"
-              value={person}
-              onChange={(e) => setPerson(e.target.value)}
-            >
-              {!w.guests.length && (
-                <option value="">María José · Ejemplo</option>
-              )}
-              {w.guests.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <fieldset className="tcChoiceGroup"><legend>Destinatario de prueba</legend>
+            <div className="tcRecipientChoices">{w.guests.length ? w.guests.map(x=><button type="button" key={x.id}
+              aria-pressed={person===x.id} onClick={()=>setPerson(x.id)}>{x.name}</button>) :
+              <button type="button" aria-pressed="true">María José · Ejemplo</button>}</div>
+          </fieldset>
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
@@ -310,7 +286,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(draft)) close();
+            if (await save(isInvite ? {...draft,design:w.design} : draft)) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",
@@ -320,7 +296,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           }
         }}
       >
-        {busy ? "Procesando…" : "Usar esta plantilla"}
+        {busy ? "Procesando…" : isInvite ? "Guardar cambios" : "Usar esta plantilla"}
       </button>
     </Dialog>
   );
@@ -423,13 +399,11 @@ export default function Gallery({ w, save, user, Dialog }) {
                   )}
                 </p>
                 <div className="sectionTop">
-                  <small>{modeNames[m.kind]}</small>
-                  <button
-                    onClick={() => O(index)}
-                    aria-label={"Vista previa: " + name}
-                  >
-                    {index === customIndex ? "Personalizar" : "Vista previa"}
+                  <button type="button" disabled={w.design===index} aria-label={"Usar "+name}
+                    onClick={()=>index===customIndex && customError("invite",w.customMessages?.invite) ? O(index) : save({...w,design:index})}>
+                    {w.design===index?"Seleccionada":"Usar"}
                   </button>
+                  <button type="button" onClick={()=>O(index)} aria-label={"Editar "+name}>Editar</button>
                 </div>
               </div>
             </article>
