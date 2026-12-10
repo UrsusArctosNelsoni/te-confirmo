@@ -36,3 +36,9 @@ Each category includes eleven fixed messages and a personalized twelfth slot. A 
 Planner accounts open on Mis eventos. Each event stores its type and title. Existing records default to Boda. The dashboard flags unanswered invitations during the seven days before an event or its RSVP deadline, overdue RSVP deadlines, and replies marked for review. Its pending headcount sums the reserved places on unanswered invitations. Dates use Mexico City calendar days.
 
 For live non-wedding invitations, configure META_GENERAL_INVITE_TEMPLATES, META_GENERAL_FOLLOWUP_TEMPLATES and META_GENERAL_REMINDER_TEMPLATES with approved event-neutral variants, using the same array formats as the wedding equivalents. The demo works without these variables.
+
+## Flujo de mensajes
+
+Each event has a visual flow with stage-specific templates, individual follow-up overrides, confirmation and decline branches, and an outbound budget of 2–5 messages per contact (default 5). The invitation, seat-count prompt, follow-ups, confirmation acknowledgement and directions each use a slot. No reply stops at the configured last follow-up. Declines suppress further sends. Simulations do not enqueue messages. The directions offset defaults to seven days and applies when scheduling jobs. Adding rounds to an already scheduled campaign requires scheduling the campaign again to add missing jobs. Previously queued dates are retained. Changing a slot's template affects pending sends.
+
+Existing Supabase databases must apply `db/flow-budget.sql` before deploying the updated dispatch worker. Fresh databases get the reservation function in schema.sql. The worker reserves budget atomically before every provider request. An uncertain outcome retains its reservation. A provider rejection releases it. Scheduled execution requires the existing authenticated dispatcher and approved WhatsApp templates.

@@ -42,6 +42,8 @@ import AttachmentPreview from "./AttachmentPreview.jsx";
 import PlannerSidebar from "./PlannerSidebar.jsx";
 import PlannerDashboard from "./PlannerDashboard.jsx";
 import {eventTypes, mexicoDate, dayOffset} from "./portfolio.js";
+import { flowSettings } from "./flow.js";
+import FlowBuilder from "./FlowBuilder.jsx";
 import GuestTable from "./GuestTable.jsx";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
 import Profile from "./Profile.jsx";
@@ -637,7 +639,11 @@ function Messages({ w, save, cloud, notify }) {
           />{" "}
           Enviar recordatorio con indicaciones a confirmados
         </label>
-        <button onClick={() => save({ ...w, design, rounds, directions })}>
+        <button onClick={() => {
+          const next={...w,design,rounds,directions}, flow=flowSettings(next);
+          if(flow.rounds!==rounds || flow.directions!==directions) return notify("Revisa el límite de mensajes y los datos de ubicación en Flujo de mensajes.");
+          return save(next);
+        }}>
           Guardar configuración
         </button>
         <hr />
@@ -943,7 +949,7 @@ function App() {
                   ))}
                 </div>
                 {role !== "planner" && <div className="tabs">
-                  {["Invitados", "Plantillas", "Mensajes"].map((x) => (
+                  {["Invitados", "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
                       key={x}
@@ -953,7 +959,7 @@ function App() {
                     </button>
                   ))}
                 </div>}
-                {tab === "Plantillas" ? (
+                {tab === "Flujo de mensajes" ? <FlowBuilder key={w.id} w={w} save={save}/> : tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
                     w={w}

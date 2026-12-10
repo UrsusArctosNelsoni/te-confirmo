@@ -1,0 +1,75 @@
+import React,{useState} from "react";
+import {ArrowDown,CheckCheck,GitBranch,GripVertical} from "lucide-react";
+import {templates,invite,details,question,mediaFor,customIndex,customError} from "./model.js";
+import {stages,stageMessage} from "./journey.js";
+import {flowSettings,slotStage,slotIndex,scenario} from "./flow.js";
+import AttachmentPreview from "./AttachmentPreview.jsx";
+import "./flow-builder.css";
+
+function Bubble({w,g,stage,index}) {
+  const event={...w,design:index};
+  return <div className="fbChat"><div className="fbBubble">
+    {stage==="invite" ? <><AttachmentPreview media={mediaFor(event)}/>{invite(event,g)}<p>{details(event)}</p><b>{question}</b></> :
+      stageMessage(w,{...g,confirmed:g.seats},stage,index).body || "Personaliza este mensaje en Plantillas."}
+    <small>10:24 <CheckCheck size={13}/></small>
+    {stage==="invite" && <div className="fbReplies">Sí, confirmo　 ·　 No podré ir</div>}
+  </div></div>;
+}
+
+export default function FlowBuilder({w,save}) {
+  const [changes,change]=useState({}),[slot,select]=useState("invite"),[guestId,guest]=useState(w.guests[0]?.id || ""),
+    [after,reply]=useState("0"),[drag,dragging]=useState(""),[busy,working]=useState(false),[notice,note]=useState("");
+  const draft={...w,...changes}, f=flowSettings(draft);
+  const g=w.guests.find(x=>x.id===guestId)||{name:"Ana Torres",firstName:"Ana",seats:2};
+  const slots=["invite",...Array.from({length:f.rounds},(_,i)=>"followup"+(i+1)),...(f.thanks?["thanks"]:[]),...(f.directions?["reminder"]:[])];
+  const active=slots.includes(slot)?slot:"invite",stage=slotStage(active);
+  const options=stage==="invite"?templates:stages[stage].options;
+  function title(id){return id==="count"?"Pregunta de lugares":stages[slotStage(id)].label+(id.startsWith("followup")?" "+id.slice(8):"");}
+  function patch(value){change(old=>({...old,...value}));note("");}
+  function assign(id,src,index){
+    if(slotStage(id)!==src || !Number.isInteger(index) || index<0 || index>customIndex) return;
+    if(index===customIndex && customError(src,w.customMessages?.[src])){note("Completa la plantilla personalizada en Plantillas.");return;}
+    if(id==="invite") patch({design:index});
+    else if(/^followup[23]$/.test(id)) patch({flowVariants:{...draft.flowVariants,[id]:index}});
+    else patch({messageStyles:{...draft.messageStyles,[src]:index}});
+    select(id);
+  }
+  function card(id){
+    const src=slotStage(id),idx=slotIndex(draft,id);
+    return <article key={id} className={"fbNode"+(active===id?" selected":"")+(drag===src?" drop":"")}
+      onDragOver={e=>{if(drag===src)e.preventDefault();}} onDrop={e=>{e.preventDefault();dragging("");try{const item=JSON.parse(e.dataTransfer.getData("application/x-teconfirmo"));assign(id,item.stage,item.index);}catch{}}}>
+      <div className="fbNodeHead"><strong>{title(id)}</strong><button type="button" onClick={()=>select(id)} aria-pressed={active===id}>Elegir plantilla</button></div>
+      <small>{(src==="invite"?templates:stages[src].options)[idx][0]}</small>
+      <Bubble w={draft} g={g} stage={src} index={idx}/>
+    </article>;
+  }
+  const outcome=/^\d+$/.test(after)&&Number(after)>f.rounds?"0":after;
+  const route=scenario(draft,outcome,g.seats);
+  const maxRounds=f.limit-1-Number(f.thanks)-Number(f.directions);
+  return <section className="flowBuilder"><div className="sectionTop"><div><h2>Flujo de mensajes</h2>
+    <p>Elige qué recibe cada invitado según su respuesta.</p></div><button className="primary" disabled={busy || !Object.keys(changes).length} onClick={async()=>{
+      working(true);try{if(await save({...draft,rounds:f.rounds,directions:f.directions})){change({});note("Flujo guardado.");}}finally{working(false);}
+    }}>Guardar flujo</button></div>
+    <div className="fbSettings"><label>Mensajes máximos por invitación<select value={f.limit} onChange={e=>patch({flowLimit:+e.target.value})}>{[2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
+      <label>Seguimientos sin respuesta<select value={f.rounds} onChange={e=>patch({rounds:+e.target.value})}>{Array.from({length:Math.min(3,maxRounds)+1},(_,n)=><option key={n}>{n}</option>)}</select></label>
+      <label className="check"><input type="checkbox" checked={f.thanks} onChange={e=>patch({flowThanks:e.target.checked})}/> Agradecer al confirmar</label>
+      <label className="check"><input type="checkbox" checked={f.directions} disabled={!(w.venue||w.link)||f.limit<2+Number(f.thanks)} onChange={e=>patch({directions:e.target.checked})}/> Recordar el evento</label>
+      {f.directions && <label>Días antes del evento<select value={f.days} onChange={e=>patch({flowDays:+e.target.value})}>{[1,3,7,10].map(n=><option key={n}>{n}</option>)}</select></label>}</div>
+    <label>Vista previa para<select value={g.id||""} onChange={e=>guest(e.target.value)}>{!w.guests.length && <option value="">Ana Torres · Ejemplo</option>}{w.guests.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+    <div className="fbWorkspace"><div className="fbCanvas">{card("invite")}<div className="fbFork"><GitBranch size={16}/> Respuesta del invitado</div>
+      <div className="fbBranches"><section><h3>Sin respuesta</h3>{f.rounds>0 && <small>En intervalos iguales antes del cierre de RSVP.</small>}{Array.from({length:f.rounds},(_,i)=><React.Fragment key={i}><ArrowDown size={18}/>{card("followup"+(i+1))}</React.Fragment>)}
+        <small>{f.rounds?"Si confirma en un seguimiento, continúa por la ruta de confirmación.":"Sin seguimientos programados."}</small></section>
+      <section><h3>Confirma</h3>{g.seats>1 && <div className="fbService"><small>Si responde «Sí» sin indicar cuántos asisten</small><div className="fbBubble">¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</div></div>}
+        {f.thanks && card("thanks")}{f.directions && <><small>{f.days} días antes · solo confirmados</small>{card("reminder")}</>}
+        {!f.thanks && !f.directions && <small>Confirmación registrada.</small>}</section></div>
+      <div className="fbEnd">Declina → termina el flujo.</div></div>
+      <aside className="fbBank"><label>Plantillas para<select value={active} onChange={e=>select(e.target.value)}>{slots.map(id=><option key={id} value={id}>{title(id)}</option>)}</select></label>
+      <p>Arrastra una tarjeta a su etapa o pulsa Usar.</p><div className="fbLibrary">{options.map(([name],index)=><article key={stage+index} draggable onDragStart={e=>{dragging(stage);e.dataTransfer.setData("application/x-teconfirmo",JSON.stringify({stage,index}));e.dataTransfer.effectAllowed="copy";}} onDragEnd={()=>dragging("")}>
+      <div className="fbNodeHead"><strong><GripVertical size={14}/>{name}</strong><button onClick={()=>assign(active,stage,index)}>Usar</button></div><Bubble w={draft} g={g} stage={stage} index={index}/></article>)}</div></aside></div>
+    <section className="fbTest"><h3>Probar una ruta</h3><select aria-label="Respuesta simulada" value={outcome} onChange={e=>reply(e.target.value)}>
+      <option value="0">Confirma al recibir la invitación</option>{Array.from({length:f.rounds},(_,i)=><option key={i} value={i+1}>Confirma tras el seguimiento {i+1}</option>)}<option value="silent">Nunca responde</option><option value="decline">Declina la invitación</option></select>
+      <p>{route.sent.map(title).join(" → ")}</p><strong>{route.sent.length} de {f.limit} mensajes</strong>
+      {route.omitted.length>0 && <p>El límite deja fuera: {route.omitted.map(title).join(", ")}.</p>}
+      <small>El ejemplo de varias plazas incluye la pregunta de lugares. Cada salida consume un mensaje; las respuestas del invitado y estas pruebas no consumen saldo.</small></section>
+    {notice && <p role="status">{notice}</p>}</section>;
+}

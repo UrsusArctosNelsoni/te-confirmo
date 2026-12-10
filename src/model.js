@@ -316,7 +316,7 @@ export const fresh = () => ({
   link: "",
   attachment: "",
   design: 0,
-  rounds: 1,
+  rounds: 2,
   directions: true,
   guests: [],
 });

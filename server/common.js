@@ -1,4 +1,5 @@
-import { selection, stageMessage } from "../src/journey.js";
+import {slotIndex} from "../src/flow.js";
+import { stageMessage } from "../src/journey.js";
 import {
   templates,
   invitationText,
@@ -90,12 +91,12 @@ export function payload(w, g, kind) {
   } else {
     const directions = kind === "directions";
     const stage = directions ? "reminder" : "followup";
-    const index = selection(w, stage);
+    const index = slotIndex(w, directions ? "reminder" : kind.replace("reminder","followup"));
     const configured = generalEvent ? (directions ? process.env.META_GENERAL_REMINDER_TEMPLATES : process.env.META_GENERAL_FOLLOWUP_TEMPLATES) : directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
     const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
     name = JSON.parse(configured || "[]")[index] || (!generalEvent && index === 0 ? legacy : undefined);
     if (index === customIndex) name = approvedCustom(w, stage);
-    values = stageMessage(w, g, stage).values;
+    values = stageMessage(w, g, stage, index).values;
   }
   if (!name) throw Error("Falta una plantilla aprobada.");
   return {
