@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   templates,
+  weddingAttachment,
   customIndex,
   uid,
   capacity,
@@ -36,6 +37,7 @@ import {
 } from "./model";
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
+import AttachmentPreview from "./AttachmentPreview.jsx";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
 import Profile from "./Profile.jsx";
 import { plan } from "./schedule.js";
@@ -425,14 +427,24 @@ function WeddingForm({ w, save, close, user }) {
     if (!file) return;
     if (
       !["application/pdf", "image/png", "image/jpeg"].includes(file.type) ||
-      file.size > 8e6
+      file.size > (user ? 8e6 : 1e6)
     ) {
-      setFileError("Elige PDF, JPG o PNG de hasta 8 MB.");
+      setFileError(`Elige PDF, JPG o PNG de hasta ${user ? 8 : 1} MB.`);
       return;
     }
     setUploading(true);
     setFileError("");
     try {
+      if (!user) {
+        const url = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        D(old => ({ ...old, attachment: url, attachmentName: file.name }));
+        return;
+      }
       const path =
         user.id +
         "/" +
@@ -448,7 +460,7 @@ function WeddingForm({ w, save, close, user }) {
       if (upload.error) throw upload.error;
       const signed = await bucket.createSignedUrl(path, 365 * 24 * 3600);
       if (signed.error) throw signed.error;
-      D((old) => ({ ...old, attachment: signed.data.signedUrl }));
+      D((old) => ({ ...old, attachment: signed.data.signedUrl, attachmentName: file.name }));
     } catch {
       setFileError(
         "No pudimos subir el archivo. Vuelve a intentarlo o pega un enlace.",
@@ -463,8 +475,8 @@ function WeddingForm({ w, save, close, user }) {
       <input
         type={type}
         required={required}
-        value={d[k] || ""}
-        onChange={(e) => D({ ...d, [k]: e.target.value })}
+        value={k === "attachment" && d[k]?.startsWith("data:") ? "" : d[k] || ""}
+        onChange={(e) => D({ ...d, [k]: e.target.value, ...(k === "attachment" && { attachmentName: "" }) })}
       />
     </label>
   );
@@ -496,7 +508,7 @@ function WeddingForm({ w, save, close, user }) {
         {fld("venue", "Lugar de celebración")}
         {fld("link", "Sitio de la boda o enlace al mapa", "url")}
         {fld("attachment", "Enlace a invitación PDF o imagen", "url")}
-        {user && (
+        {(
           <label>
             Subir PDF o imagen
             <input
@@ -505,9 +517,10 @@ function WeddingForm({ w, save, close, user }) {
               disabled={uploading}
               onChange={(e) => attach(e.target.files?.[0])}
             />
-            <small>El enlace de descarga para los invitados dura un año.</small>
+            <small>{user ? "El enlace de descarga para los invitados dura un año." : "Archivo de prueba de hasta 1 MB."}</small>
           </label>
         )}
+        <AttachmentPreview media={weddingAttachment(d)} />
         {fileError && <p role="alert">{fileError}</p>}
         <button className="primary" disabled={uploading}>
           {uploading ? "Subiendo archivo…" : "Guardar boda"}

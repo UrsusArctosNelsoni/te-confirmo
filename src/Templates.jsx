@@ -1,8 +1,8 @@
+import AttachmentPreview from "./AttachmentPreview.jsx";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
 import React, { useState } from "react";
 import {
   Check,
-  FileText,
   Flower2,
   Search,
   Image as Picture,
@@ -50,44 +50,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
       {g ? (
         <>
           <div className="bubble">
-            {media.kind === "image" && media.url && (
-              <img
-                className="inviteImage"
-                src={media.url}
-                alt="Imagen de la invitación"
-              />
-            )}
-            {media.kind === "document" && media.url && (
-              <div className="documentCard">
-                {media.url === samplePdfUrl() && (
-                  <img
-                    src="/samples/invitacion-portada.png"
-                    alt="Portada de la invitación de María y Andrés"
-                  />
-                )}
-                <div className="filePreview">
-                  <FileText />
-                  <strong>{media.name || "Invitación.pdf"}</strong>
-                  {(/^(https:\/\/|data:application\/pdf;base64,)/i.test(
-                    media.url,
-                  ) ||
-                    media.url === samplePdfUrl()) && (
-                    <a
-                      href={media.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      download={
-                        media.url.startsWith("data:")
-                          ? media.name || "Invitación.pdf"
-                          : undefined
-                      }
-                    >
-                      Ver PDF
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
+            <AttachmentPreview media={media} />
             {invite(w, g)}
             <p>{details(w)}</p>
             <strong>{question}</strong>
@@ -139,17 +102,12 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
 }
 
 function TemplateArtwork({ w, media, index }) {
-  const uploaded = media.kind === "image" && media.url;
-  const cover = media.kind === "document" && media.url === samplePdfUrl();
-  const thumbnail = "/invitations/design-" + (index + 1) + ".webp";
-  const source = uploaded || (cover ? "/samples/invitacion-portada.png" : thumbnail);
-  const [failed, setFailed] = useState("");
-  const artwork = (uploaded || cover) && failed !== source;
-  return <div className={"templateArtwork art" + (index % 3) + (artwork ? " actualArtwork" : "")}>
-    <img src={failed === source ? thumbnail : source} loading="lazy"
-      alt={artwork ? "Portada de la invitación" : ""}
-      onError={() => setFailed(source)} />
-    {!artwork && <div className="artCaption"><em>{w.couple}</em><span>{dateLabel(w.date)}</span></div>}
+  if (media.url && media.kind !== "none") return <div className="templateArtwork actualArtwork">
+    <AttachmentPreview media={media} artworkOnly />
+  </div>;
+  return <div className={"templateArtwork art" + (index % 3)}>
+    <img src={"/invitations/design-" + (index + 1) + ".webp"} loading="lazy" alt="" />
+    <div className="artCaption"><em>{w.couple}</em><span>{dateLabel(w.date)}</span></div>
   </div>;
 }
 
@@ -347,7 +305,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       </div>
       {error && <p role="alert">{error}</p>}
       <button
-        className="primary"
+        className="primary templateApply"
         disabled={busy || (isInvite && !valid) || (custom && !!customError(stage, copy))}
         onClick={async () => {
           setBusy(true);

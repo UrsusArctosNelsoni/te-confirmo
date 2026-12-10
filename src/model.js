@@ -61,12 +61,25 @@ export const details = (w) =>
   [
     w.venue,
     w.link,
-    w.templateMedia?.[w.design] === undefined ? w.attachment : "",
+    w.templateMedia?.[w.design] === undefined && weddingAttachment(w).kind === "none" ? w.attachment : "",
   ]
     .filter(Boolean)
     .join(" · ") || "Consulta los detalles con la pareja.";
+export function weddingAttachment(w) {
+  const url = w.attachment || "";
+  if (/^data:(application\/pdf|image\/(?:jpeg|png));base64,/i.test(url)) {
+    return { kind: url.startsWith("data:image/") ? "image" : "document", url, name: w.attachmentName };
+  }
+  const ext = url.split(/[?#]/)[0];
+  if (/^https:\/\//i.test(url) && /\.(pdf|jpe?g|png|webp)$/i.test(ext)) {
+    let name = ext.split("/").pop();
+    try { name = decodeURIComponent(name); } catch {}
+    return { kind: /\.pdf$/i.test(ext) ? "document" : "image", url, name: w.attachmentName || name };
+  }
+  return { kind: "none", url: "" };
+}
 export const mediaFor = (w, design = w.design) =>
-  w.templateMedia?.[design] || { kind: "none", url: "" };
+  w.templateMedia?.[design] || weddingAttachment(w);
 export const uid = () => crypto.randomUUID();
 export function capacity(n) {
   return n <= 400 ? Math.max(100, Math.ceil(n / 100) * 100) : Math.max(500, n);
