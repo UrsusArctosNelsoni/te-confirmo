@@ -336,6 +336,12 @@ export default function Gallery({ w, save, user, Dialog }) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+  const stageStyles = {
+    invite: styles,
+    followup: ["Cercanas","Clásicas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Modernas","Modernas","Modernas","Cercanas","Personalizadas"],
+    reminder: ["Clásicas","Cercanas","Modernas","Clásicas","Festivas","Modernas","Cercanas","Festivas","Cercanas","Modernas","Modernas","Personalizadas"],
+    thanks: ["Cercanas","Cercanas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Cercanas","Clásicas","Festivas","Modernas","Personalizadas"]
+  }[stage];
   const matches = templates
     .map(([name, text], index) => ({ name, text, index }))
     .filter(
@@ -346,7 +352,7 @@ export default function Gallery({ w, save, user, Dialog }) {
   const example = w.guests[0] || { name: "María José", seats: 2 };
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
     title, index, body: index === customIndex && !w.customMessages?.[stage] ? "Escribe tu propio mensaje para esta etapa." : stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
-  })).filter(({ title, body }) => normalized(title + " " + body).includes(normalized(query.trim())));
+  })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   return (
     <section className="catalog">
       <div className="sectionTop">
@@ -366,10 +372,22 @@ export default function Gallery({ w, save, user, Dialog }) {
       </div>
       <div className="stageNav" aria-label="Etapas del mensaje">
         {Object.entries(stages).map(([key, item]) => <button key={key}
-          aria-pressed={stage === key} onClick={() => { setStage(key); Q(""); O(null); }}>
+          aria-pressed={stage === key} onClick={() => { setStage(key); F("Todas"); Q(""); O(null); }}>
           {item.label}</button>)}
       </div>
       <p>{stages[stage].audience}</p>
+      <div className="catalogFilters">
+        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
+          <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
+            {c}{" "}
+            <small>
+              {c === "Todas"
+                ? templates.length
+                : stageStyles.filter((v) => v === c).length}
+            </small>
+          </button>
+        ))}
+      </div>
       {stage !== "invite" ? <div className="catalogGrid">
         {stageOptions.map(({ title, index, body }) => {
           const active = selection(w, stage) === index;
@@ -383,18 +401,6 @@ export default function Gallery({ w, save, user, Dialog }) {
         })}
         {!stageOptions.length && <p>No hay plantillas con esa búsqueda.</p>}
       </div> : <>
-      <div className="catalogFilters">
-        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
-          <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
-            {c}{" "}
-            <small>
-              {c === "Todas"
-                ? templates.length
-                : styles.filter((v) => v === c).length}
-            </small>
-          </button>
-        ))}
-      </div>
       <div className="catalogGrid">
         {matches.map(({ name, index }) => {
           const m = mediaFor(w, index);

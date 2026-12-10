@@ -55,7 +55,16 @@ export function customError(stage, text) {
   const plain = text.replace(/\{(\w+)\}/g, (token, key) => customFields[stage].includes(key) ? "" : token);
   return /[{}]/.test(plain) ? "Usa los campos disponibles para esta etapa." : "";
 }
-export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : templates[w.design][1];
+export function eventCopy(w,text) {
+  if (!w.eventType || w.eventType === "Boda") return text;
+  return text.replaceAll("¡Se casan {pareja}!","¡Te esperamos en {pareja}!")
+    .replaceAll("{pareja} te invitan a celebrar su boda","Te invitamos a {pareja}")
+    .replaceAll("{pareja} celebran su boda","{pareja} tendrá lugar")
+    .replaceAll("y han reservado","y hemos reservado")
+    .replace(/(?:la boda de|el enlace de|la celebración de|El enlace de|La boda de) \{pareja\}/g,"{pareja}")
+    .replaceAll("al enlace de {pareja}","a {pareja}").replaceAll("Boda de {pareja}","{pareja}").replaceAll("la boda","el evento");
+}
+export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : eventCopy(w,templates[w.design][1]);
 export const question = "¿Confirmas tu asistencia?";
 export const details = (w) =>
   [
@@ -64,7 +73,7 @@ export const details = (w) =>
     w.templateMedia?.[w.design] === undefined && weddingAttachment(w).kind === "none" ? w.attachment : "",
   ]
     .filter(Boolean)
-    .join(" · ") || "Consulta los detalles con la pareja.";
+    .join(" · ") || "Consulta los detalles con la organización.";
 export function weddingAttachment(w) {
   const url = w.attachment || "";
   if (/^data:(application\/pdf|image\/(?:jpeg|png));base64,/i.test(url)) {

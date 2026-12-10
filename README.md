@@ -30,3 +30,9 @@ Plantillas contains invitation, follow-up, event reminder and thank-you categori
 
 
 Each category includes eleven fixed messages and a personalized twelfth slot. A wedding stores its own copy for each slot. For personalized invitations, follow-ups and event reminders, register the exact text with Meta and configure its approved name in the server-only META_CUSTOM_TEMPLATES JSON array. Each entry contains stage (invite, followup or reminder), text with the same named fields as the editor, media (none, image or document) and name. Use the same positional parameter order and invitation details/question/buttons as the presets. Changing the copy or header requires a matching approved version. Personalized thank-you messages use the existing service reply. Gallery artwork is illustrative. Only the invitation media selected in the editor is sent.
+
+## Planner event portfolio
+
+Planner accounts open on Mis eventos. Each event stores its type and title. Existing records default to Boda. The dashboard flags unanswered invitations during the seven days before an event or its RSVP deadline, overdue RSVP deadlines, and replies marked for review. Its pending headcount sums the reserved places on unanswered invitations. Dates use Mexico City calendar days.
+
+For live non-wedding invitations, configure META_GENERAL_INVITE_TEMPLATES, META_GENERAL_FOLLOWUP_TEMPLATES and META_GENERAL_REMINDER_TEMPLATES with approved event-neutral variants, using the same array formats as the wedding equivalents. The demo works without these variables.

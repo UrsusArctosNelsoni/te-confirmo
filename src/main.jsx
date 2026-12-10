@@ -39,6 +39,8 @@ import {
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
 import AttachmentPreview from "./AttachmentPreview.jsx";
+import PlannerDashboard from "./PlannerDashboard.jsx";
+import {eventTypes, mexicoDate, dayOffset} from "./portfolio.js";
 import GuestTable from "./GuestTable.jsx";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
 import Profile from "./Profile.jsx";
@@ -423,7 +425,7 @@ function WeddingForm({ w, save, close, user }) {
   );
   return (
     <Dialog
-      title={w.couple ? "Datos de la boda" : "Crear una boda"}
+      title={w.couple ? "Datos del evento" : "Crear evento"}
       close={close}
     >
       <form
@@ -432,9 +434,10 @@ function WeddingForm({ w, save, close, user }) {
           if (await save(d)) close();
         }}
       >
-        {fld("couple", "Nombres de la pareja", "text", true)}
+        <label>Tipo de evento<select value={d.eventType || "Boda"} onChange={e=>D({...d,eventType:e.target.value})}>{eventTypes.map(t=><option key={t}>{t}</option>)}</select></label>
+        {fld("couple", (d.eventType || "Boda")==="Boda" ? "Nombres de la pareja" : "Nombre del evento", "text", true)}
         <div className="formGrid">
-          {fld("date", "Fecha de la boda", "date", true)}
+          {fld("date", "Fecha del evento", "date", true)}
           <label>
             Fecha límite de RSVP
             <input
@@ -447,7 +450,7 @@ function WeddingForm({ w, save, close, user }) {
           </label>
         </div>
         {fld("venue", "Lugar de celebración")}
-        {fld("link", "Sitio de la boda o enlace al mapa", "url")}
+        {fld("link", "Sitio del evento o enlace al mapa", "url")}
         {fld("attachment", "Enlace a invitación PDF o imagen", "url")}
         {(
           <label>
@@ -464,7 +467,7 @@ function WeddingForm({ w, save, close, user }) {
         <AttachmentPreview media={weddingAttachment(d)} />
         {fileError && <p role="alert">{fileError}</p>}
         <button className="primary" disabled={uploading}>
-          {uploading ? "Subiendo archivo…" : "Guardar boda"}
+          {uploading ? "Subiendo archivo…" : "Guardar evento"}
         </button>
       </form>
     </Dialog>
@@ -711,6 +714,7 @@ function App() {
   const [session, S] = useState(null),
     [screen, A] = useState("home"),
     [role, setRole] = useState(""),
+    [overview, setOverview] = useState(true),
     [editingProfile, editProfile] = useState(false),
     [list, L] = useState([]),
     [id, I] = useState(""),
@@ -757,9 +761,9 @@ function App() {
   function openCloud(ls, user) {
     const stored = user.user_metadata?.teConfirmoRole;
     const chosen = stored === "planner" || (stored === "individual" && ls.length <= 1) ? stored : "";
-    L(ls); I(ls[0]?.id || ""); setRole(chosen); A("cloud");
+    L(ls); I(ls[0]?.id || ""); setRole(chosen); setOverview(true); A("cloud");
     editProfile(!chosen);
-    D(chosen && !ls.length ? "new" : ""); T("Invitados"); Q(""); F("Todos");
+    D(chosen === "individual" && !ls.length ? "new" : ""); T("Invitados"); Q(""); F("Todos");
   }
   function openDemoRole(chosen) {
     const key = chosen === "planner" ? previewKey : previewKey + ".individual";
@@ -771,9 +775,20 @@ function App() {
           deadline: "2027-09-11", venue: "Valle de Bravo" });
       }
     }
+    if (chosen === "planner" && !localStorage.getItem(key+".eventExamples") && ls.some(e=>e.couple==="María & Andrés")) {
+      const today=mexicoDate();
+      const examples=[
+        ["XV años","Los quince de Valentina","Salón Magnolia",5],
+        ["Conferencia","Encuentro de diseño","Centro de convenciones",28],
+        ["Cena","Cena de aniversario","Casa Oliva",-8]
+      ].map(([eventType,couple,venue,days])=>({...sample(),eventType,couple,venue,date:dayOffset(today,days),deadline:dayOffset(today,days-3)}));
+      ls=[...ls,...examples];
+      localStorage.setItem(key, JSON.stringify(ls));
+      localStorage.setItem(key+".eventExamples","1");
+    }
     localStorage.setItem(key, JSON.stringify(ls));
     localStorage.setItem(previewKey + ".role", chosen);
-    setRole(chosen); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
+    setRole(chosen); setOverview(true); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
   }
   function demo() {
     try {
@@ -789,7 +804,7 @@ function App() {
       if (chosen === "individual" && list.length > 1) throw Error("Esta cuenta administra varias bodas.");
       const { error } = await db.auth.updateUser({ data: { teConfirmoRole: chosen } });
       if (error) throw error;
-      setRole(chosen); editProfile(false); D(list.length ? "" : "new");
+      setRole(chosen); setOverview(true); editProfile(false); D(chosen === "individual" && !list.length ? "new" : "");
     } catch (e) { notify(e.message); }
   }
   async function save(next) {
@@ -870,34 +885,15 @@ function App() {
           </header>
           {editingProfile ? <Profile current={role} multiple={screen === "cloud" && list.length > 1}
             submit={chooseProfile} cancel={() => editProfile(false)} /> : <main className="desk">
-            {role === "planner" ? <div className="deskbar">
-              <label>
-                Mis bodas{" "}
-                <select
-                  aria-label="Seleccionar boda"
-                  value={w?.id || ""}
-                  onChange={(e) => {
-                    I(e.target.value);
-                    Q("");
-                    F("Todos");
-                  }}
-                >
-                  {list.map((x) => (
-                    <option value={x.id} key={x.id}>
-                      {x.couple}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button onClick={() => D("new")}>
-                <Plus size={16} /> Nueva boda
-              </button>
-            </div> : <div className="deskbar"><strong>Mi boda</strong></div>}
+            {role === "planner" && overview ? <PlannerDashboard events={list} create={()=>D("new")} refresh={reload}
+              open={eventId=>{I(eventId);T("Invitados");setOverview(false);}}/> : <>
+            {role === "planner" ? <div className="deskbar"><button onClick={()=>setOverview(true)}><ChevronLeft size={16}/> Mis eventos</button></div>
+              : <div className="deskbar"><strong>Mi evento</strong></div>}
             {w ? (
               <>
                 <div className="banner">
                   <div className="eyebrow">
-                    <i /> Panel de la boda
+                    <i /> {w.eventType || "Boda"}
                   </div>
                   <h1>{w.couple}</h1>
                   <p>
@@ -906,7 +902,7 @@ function App() {
                     {w.venue || "Lugar por definir"}
                   </p>
                   <button onClick={() => D("details")}>
-                    Editar boda <ArrowUpRight size={15} />
+                    Editar evento <ArrowUpRight size={15} />
                   </button>
                 </div>
                 <div className="stats">
@@ -1020,9 +1016,9 @@ function App() {
                 )}
               </>
             ) : (
-              <button onClick={() => D("new")}>Crear mi primera boda</button>
+              <button onClick={() => D("new")}>Crear mi primer evento</button>
             )}
-          </main>}
+          </>}</main>}
         </>
       )}
       {dialog === "account" && (

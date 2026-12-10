@@ -88,7 +88,7 @@ export default async function handler(req, res) {
               type: "text",
               text: {
                 body:
-                  "¡Gracias! ¿Cuántos lugares confirmas para la boda de " +
+                  (w.eventType && w.eventType !== "Boda" ? "¡Gracias! ¿Cuántos lugares confirmas para " : "¡Gracias! ¿Cuántos lugares confirmas para la boda de ") +
                   w.couple +
                   "? Responde con un número del 1 al " +
                   g.seats +

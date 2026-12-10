@@ -36,7 +36,8 @@ function approvedCustom(w, stage, media = "none") {
   return entries.find(entry => entry.stage === stage && entry.text === text && entry.media === media)?.name;
 }
 export function payload(w, g, kind) {
-  const names = JSON.parse(process.env.META_TEMPLATE_NAMES || "[]");
+  const generalEvent = w.eventType && w.eventType !== "Boda";
+  const names = JSON.parse((generalEvent ? process.env.META_GENERAL_INVITE_TEMPLATES : process.env.META_TEMPLATE_NAMES) || "[]");
   const when = new Intl.DateTimeFormat("es-MX", {
     dateStyle: "long",
     timeZone: "UTC",
@@ -90,9 +91,9 @@ export function payload(w, g, kind) {
     const directions = kind === "directions";
     const stage = directions ? "reminder" : "followup";
     const index = selection(w, stage);
-    const configured = directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
+    const configured = generalEvent ? (directions ? process.env.META_GENERAL_REMINDER_TEMPLATES : process.env.META_GENERAL_FOLLOWUP_TEMPLATES) : directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
     const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
-    name = JSON.parse(configured || "[]")[index] || (index === 0 ? legacy : undefined);
+    name = JSON.parse(configured || "[]")[index] || (!generalEvent && index === 0 ? legacy : undefined);
     if (index === customIndex) name = approvedCustom(w, stage);
     values = stageMessage(w, g, stage).values;
   }

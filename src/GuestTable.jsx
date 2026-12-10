@@ -53,11 +53,11 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   }).filter(g => (!rsvp || rsvp === g.status) && (!delivery || delivery === g.delivery) &&
     (normalize([g.name,g.phone,displayPhone(g.phone),g.email].join(" ")).includes(normalize(search)) || (/^[+\d\s().-]+$/.test(search) && g.phone.includes(search.replace(/[^\d]/g,"")))));
   if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
-  async function add(e) {
-    e.preventDefault();
+  async function add() {
+    if (!draft || busy) return;
     const { g, error:problem } = review([[draft.given,draft.family,draft.phone,draft.seats]],
       { name:0,surname:1,phone:2,seats:3 },w.guests)[0];
-    if (!draft.given.trim() || problem) { setError(problem || "Falta nombre"); return; }
+    if (!draft.given.trim() || problem) { setError(!draft.given.trim() ? "Escribe el nombre del invitado." : problem === "Revisa el teléfono" ? "Escribe 10 dígitos de México o un número internacional con + y código de país." : problem); return; }
     const parts = splitName(draft.given, draft.family || "—");
     Object.assign(g,parts,{firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
     setBusy(true);
@@ -103,30 +103,29 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <select aria-label="Filtrar por respuesta" value={rsvp} onChange={e=>setRsvp(e.target.value)}><option value="">Todas las respuestas</option>{["Pendiente","Confirmado","Declinado","Revisar"].map(v=><option key={v}>{v}</option>)}</select>
       <select aria-label="Filtrar por envío" value={delivery} onChange={e=>setDelivery(e.target.value)}><option value="">Todos los envíos</option>{[...new Set(["Sin enviar",...Object.values(labels),"Sin verificar"])].map(v=><option key={v}>{v}</option>)}</select>
       <button onClick={async()=>{await reload(); await refresh();}}>Actualizar</button></div>
-    <form id="newGuestRow" onSubmit={add}/>
     <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button></th>)}<th>Acciones</th></tr></thead>
-    <tbody>{draft && <tr className="guestDraft">
+    <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
       {["given","family","phone"].map((key,i) => <td key={key}>
-        <input form="newGuestRow" className="guestCellEditor" aria-label={columns[i][1]}
+        <input className="guestCellEditor" aria-label={columns[i][1]}
           placeholder={key === "phone" ? "+52 55 1234 5678" : columns[i][1]} autoFocus={i===0}
           required={key!=="family"} type={key==="phone" ? "tel":"text"}
-          value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}
+          value={draft[key]} onChange={e=>{setError("");setDraft({...draft,[key]:e.target.value});}}
           onBlur={key==="phone" ? () => setDraft(current=>current && ({...current,phone:displayPhone(current.phone)})) : undefined}/>
       </td>)}
-      <td><select form="newGuestRow" className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
+      <td><select className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
         {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></td>
       <td>Sin enviar</td><td>Pendiente</td><td>0</td>
-      <td><div className="guestRowActions"><button form="newGuestRow" className="guestSave" disabled={busy}>Guardar</button>
+      <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
-    </tr>}
+    </tr>{error && <tr className="guestDraft"><td colSpan={8}><strong role="alert">{error}</strong></td></tr>}</>}
     {rows.map(g=><tr key={g.id}>{columns.map(([key])=><td key={key} className={key==="phone"?"guestPhone":undefined}>
       {key==="status" ? <span className={"state "+g.status}>{g.status}</span>
         : key==="given" ? <button type="button" className="guestName" aria-label={"Revisar a "+g.name} onClick={()=>edit(g.original)}>{g.given}</button>
         : key==="phone" ? displayPhone(g.phone) : g[key] || (g[key]===0 ? 0:"—")}
       </td>)}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
     </tr>)}</tbody></table></div>
-    {error && <p role="alert">{error}</p>}{!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}
+    {!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}
   </div>;
 }
