@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { displayPhone, review, splitName } from "./model.js";
@@ -100,8 +101,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     {confirm && <div className="actions"><span>{cloud ? "Confirmo que tengo permiso para contactar a" : "Simular el envío a"} {targets.length} destinatarios pendientes.</span>
       <button disabled={busy || !targets.length} onClick={send}>{cloud ? "Confirmar y programar" : "Simular envío"}</button><button disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button></div>}
     <div className="guestFilters"><input aria-label="Buscar invitados" placeholder="Buscar nombre, teléfono o correo" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <select aria-label="Filtrar por respuesta" value={rsvp} onChange={e=>setRsvp(e.target.value)}><option value="">Todas las respuestas</option>{["Pendiente","Confirmado","Declinado","Revisar"].map(v=><option key={v}>{v}</option>)}</select>
-      <select aria-label="Filtrar por envío" value={delivery} onChange={e=>setDelivery(e.target.value)}><option value="">Todos los envíos</option>{[...new Set(["Sin enviar",...Object.values(labels),"Sin verificar"])].map(v=><option key={v}>{v}</option>)}</select>
+      <Choice aria-label="Filtrar por respuesta" value={rsvp} onChange={e=>setRsvp(e.target.value)}><option value="">Todas las respuestas</option>{["Pendiente","Confirmado","Declinado","Revisar"].map(v=><option key={v}>{v}</option>)}</Choice>
+      <Choice aria-label="Filtrar por envío" value={delivery} onChange={e=>setDelivery(e.target.value)}><option value="">Todos los envíos</option>{[...new Set(["Sin enviar",...Object.values(labels),"Sin verificar"])].map(v=><option key={v}>{v}</option>)}</Choice>
       <button onClick={async()=>{await reload(); await refresh();}}>Actualizar</button></div>
     <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button></th>)}<th>Acciones</th></tr></thead>
@@ -113,9 +114,9 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
           value={draft[key]} onChange={e=>{setError("");setDraft({...draft,[key]:e.target.value});}}
           onBlur={key==="phone" ? () => setDraft(current=>current && ({...current,phone:displayPhone(current.phone)})) : undefined}/>
       </td>)}
-      <td><select className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
+      <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
-        {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></td>
+        {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</Choice></td>
       <td>Sin enviar</td><td>Pendiente</td><td>0</td>
       <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>

@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -323,7 +324,7 @@ function Importer({ w, save, close }) {
             {Object.entries(fields).map(([k, label]) => (
               <label key={k}>
                 {label}
-                <select
+                <Choice
                   value={map[k]}
                   onChange={(e) => {
                     M({ ...map, [k]: Number(e.target.value) });
@@ -338,7 +339,7 @@ function Importer({ w, save, close }) {
                       {v || "Columna " + (i + 1)}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </label>
             ))}
           </div>
@@ -442,7 +443,7 @@ function WeddingForm({ w, save, close, user }) {
           if (await save(d)) close();
         }}
       >
-        <label>Tipo de evento<select value={d.eventType || "Boda"} onChange={e=>D({...d,eventType:e.target.value})}>{eventTypes.map(t=><option key={t}>{t}</option>)}</select></label>
+        <label>Tipo de evento<Choice value={d.eventType || "Boda"} onChange={e=>D({...d,eventType:e.target.value})}>{eventTypes.map(t=><option key={t}>{t}</option>)}</Choice></label>
         {fld("couple", (d.eventType || "Boda")==="Boda" ? "Nombres de la pareja" : "Nombre del evento", "text", true)}
         <div className="formGrid">
           {fld("date", "Fecha del evento", "date", true)}
@@ -496,7 +497,7 @@ function GuestForm({ g, save, close }) {
         {g.lastReply && <blockquote>“{g.lastReply}”</blockquote>}
         <label>
           Respuesta
-          <select
+          <Choice
             aria-label="Respuesta"
             value={v.status}
             onChange={(e) =>
@@ -510,7 +511,7 @@ function GuestForm({ g, save, close }) {
             {["Pendiente", "Confirmado", "Declinado", "Revisar"].map((s) => (
               <option key={s}>{s}</option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>
           Lugares confirmados
@@ -618,21 +619,21 @@ function Messages({ w, save, cloud, notify }) {
         <h2>Preparar mensajes</h2>
         <label>
           Plantilla de invitación
-          <select value={design} onChange={(e) => D(+e.target.value)}>
+          <Choice value={design} onChange={(e) => D(+e.target.value)}>
             {templates.map(([s], i) => (
               <option key={s} value={i} disabled={i === customIndex && !w.customMessages?.invite}>
                 {s}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>
           Seguimientos antes del cierre
-          <select value={rounds} onChange={(e) => R(+e.target.value)}>
+          <Choice value={rounds} onChange={(e) => R(+e.target.value)}>
             {[0, 1, 2, 3].map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label className="check">
           <input
@@ -685,7 +686,7 @@ function Messages({ w, save, cloud, notify }) {
       <div className="panel">
         <label>
           Vista previa para
-          <select
+          <Choice
             aria-label="Vista previa para"
             value={g?.id || ""}
             onChange={(e) => P(e.target.value)}
@@ -696,12 +697,12 @@ function Messages({ w, save, cloud, notify }) {
                 {x.name}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>Etapa del mensaje
-          <select value={stage} onChange={(e) => setStage(e.target.value)}>
+          <Choice value={stage} onChange={(e) => setStage(e.target.value)}>
             {Object.entries(stages).map(([key, item]) => <option value={key} key={key}>{item.label}</option>)}
-          </select>
+          </Choice>
         </label>
         {stage === "invite" ? <>
           <small>{cloud ? "Simula una respuesta sin modificar la lista real." : "Responde como invitado para actualizar la lista de esta demo."}</small>

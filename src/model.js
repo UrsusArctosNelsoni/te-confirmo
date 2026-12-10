@@ -308,6 +308,7 @@ export function review(rows, map, existing = [], corrections = {}) {
   });
 }
 export const fresh = () => ({
+  countryCode: "MX", regionCode: "CMX", city: "Ciudad de México", address: "",
   id: uid(),
   couple: "",
   date: "",

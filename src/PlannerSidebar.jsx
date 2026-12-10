@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React, {useEffect, useRef, useState} from "react";
 import {GitBranch, LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Users, Layers, MessageCircle, Settings2, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
 import "./planner-sidebar.css";
@@ -36,8 +37,8 @@ export default function PlannerSidebar({events,event,overview,filter,tab,showPor
       <nav aria-label="Navegación del planner"><div className="psGroup">{portfolio.map(([key,label,Icon])=>item(label,Icon,()=>showPortfolio(key),overview && filter===key))}
       {item("Nuevo evento",Plus,create)}</div>
       <div className="psGroup">{collapsed?item("Seleccionar evento",CalendarDays,toggle,false,!events.length):
-        <label>Evento seleccionado<select value={event?.id || ""} disabled={!events.length} onChange={e=>go(()=>chooseEvent(e.target.value))}>
-          {!events.length && <option value="">Sin eventos</option>}{events.map(e=><option key={e.id} value={e.id}>{e.couple}</option>)}</select></label>}
+        <label>Evento seleccionado<Choice value={event?.id || ""} disabled={!events.length} onChange={e=>go(()=>chooseEvent(e.target.value))}>
+          {!events.length && <option value="">Sin eventos</option>}{events.map(e=><option key={e.id} value={e.id}>{e.couple}</option>)}</Choice></label>}
         {tabs.map(([label,Icon])=>item(label,Icon,()=>showTab(label),!overview && tab===label,!event))}
         {item("Datos del evento",Settings2,settings,false,!event)}</div>
       <div className="psGroup">{item("Mi perfil",UserRound,profile)}</div></nav></>;

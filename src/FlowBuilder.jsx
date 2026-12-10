@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React,{useState} from "react";
 import {ArrowDown,CheckCheck,GitBranch,GripVertical} from "lucide-react";
 import {templates,invite,details,question,mediaFor,customIndex,customError} from "./model.js";
@@ -50,12 +51,12 @@ export default function FlowBuilder({w,save}) {
     <p>Elige qué recibe cada invitado según su respuesta.</p></div><button className="primary" disabled={busy || !Object.keys(changes).length} onClick={async()=>{
       working(true);try{if(await save({...draft,rounds:f.rounds,directions:f.directions})){change({});note("Flujo guardado.");}}finally{working(false);}
     }}>Guardar flujo</button></div>
-    <div className="fbSettings"><label>Mensajes máximos por invitación<select value={f.limit} onChange={e=>patch({flowLimit:+e.target.value})}>{[2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
-      <label>Seguimientos sin respuesta<select value={f.rounds} onChange={e=>patch({rounds:+e.target.value})}>{Array.from({length:Math.min(3,maxRounds)+1},(_,n)=><option key={n}>{n}</option>)}</select></label>
+    <div className="fbSettings"><label>Mensajes máximos por invitación<Choice value={f.limit} onChange={e=>patch({flowLimit:+e.target.value})}>{[2,3,4,5].map(n=><option key={n}>{n}</option>)}</Choice></label>
+      <label>Seguimientos sin respuesta<Choice value={f.rounds} onChange={e=>patch({rounds:+e.target.value})}>{Array.from({length:Math.min(3,maxRounds)+1},(_,n)=><option key={n}>{n}</option>)}</Choice></label>
       <label className="check"><input type="checkbox" checked={f.thanks} onChange={e=>patch({flowThanks:e.target.checked})}/> Agradecer al confirmar</label>
       <label className="check"><input type="checkbox" checked={f.directions} disabled={!(w.venue||w.link)||f.limit<2+Number(f.thanks)} onChange={e=>patch({directions:e.target.checked})}/> Recordar el evento</label>
-      {f.directions && <label>Días antes del evento<select value={f.days} onChange={e=>patch({flowDays:+e.target.value})}>{[1,3,7,10].map(n=><option key={n}>{n}</option>)}</select></label>}</div>
-    <label>Vista previa para<select value={g.id||""} onChange={e=>guest(e.target.value)}>{!w.guests.length && <option value="">Ana Torres · Ejemplo</option>}{w.guests.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      {f.directions && <label>Días antes del evento<Choice value={f.days} onChange={e=>patch({flowDays:+e.target.value})}>{[1,3,7,10].map(n=><option key={n}>{n}</option>)}</Choice></label>}</div>
+    <label>Vista previa para<Choice value={g.id||""} onChange={e=>guest(e.target.value)}>{!w.guests.length && <option value="">Ana Torres · Ejemplo</option>}{w.guests.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Choice></label>
     <div className="fbWorkspace"><div className="fbCanvas">{card("invite")}<div className="fbFork"><GitBranch size={16}/> Respuesta del invitado</div>
       <div className="fbBranches"><section><h3>Sin respuesta</h3>{f.rounds>0 && <small>En intervalos iguales antes del cierre de RSVP.</small>}{Array.from({length:f.rounds},(_,i)=><React.Fragment key={i}><ArrowDown size={18}/>{card("followup"+(i+1))}</React.Fragment>)}
         <small>{f.rounds?"Si confirma en un seguimiento, continúa por la ruta de confirmación.":"Sin seguimientos programados."}</small></section>
@@ -63,11 +64,11 @@ export default function FlowBuilder({w,save}) {
         {f.thanks && card("thanks")}{f.directions && <><small>{f.days} días antes · solo confirmados</small>{card("reminder")}</>}
         {!f.thanks && !f.directions && <small>Confirmación registrada.</small>}</section></div>
       <div className="fbEnd">Declina → termina el flujo.</div></div>
-      <aside className="fbBank"><label>Plantillas para<select value={active} onChange={e=>select(e.target.value)}>{slots.map(id=><option key={id} value={id}>{title(id)}</option>)}</select></label>
+      <aside className="fbBank"><label>Plantillas para<Choice value={active} onChange={e=>select(e.target.value)}>{slots.map(id=><option key={id} value={id}>{title(id)}</option>)}</Choice></label>
       <p>Arrastra una tarjeta a su etapa o pulsa Usar.</p><div className="fbLibrary">{options.map(([name],index)=><article key={stage+index} draggable onDragStart={e=>{dragging(stage);e.dataTransfer.setData("application/x-teconfirmo",JSON.stringify({stage,index}));e.dataTransfer.effectAllowed="copy";}} onDragEnd={()=>dragging("")}>
       <div className="fbNodeHead"><strong><GripVertical size={14}/>{name}</strong><button onClick={()=>assign(active,stage,index)}>Usar</button></div><Bubble w={draft} g={g} stage={stage} index={index}/></article>)}</div></aside></div>
-    <section className="fbTest"><h3>Probar una ruta</h3><select aria-label="Respuesta simulada" value={outcome} onChange={e=>reply(e.target.value)}>
-      <option value="0">Confirma al recibir la invitación</option>{Array.from({length:f.rounds},(_,i)=><option key={i} value={i+1}>Confirma tras el seguimiento {i+1}</option>)}<option value="silent">Nunca responde</option><option value="decline">Declina la invitación</option></select>
+    <section className="fbTest"><h3>Probar una ruta</h3><Choice aria-label="Respuesta simulada" value={outcome} onChange={e=>reply(e.target.value)}>
+      <option value="0">Confirma al recibir la invitación</option>{Array.from({length:f.rounds},(_,i)=><option key={i} value={i+1}>Confirma tras el seguimiento {i+1}</option>)}<option value="silent">Nunca responde</option><option value="decline">Declina la invitación</option></Choice>
       <p>{route.sent.map(title).join(" → ")}</p><strong>{route.sent.length} de {f.limit} mensajes</strong>
       {route.omitted.length>0 && <p>El límite deja fuera: {route.omitted.map(title).join(", ")}.</p>}
       <small>El ejemplo de varias plazas incluye la pregunta de lugares. Cada salida consume un mensaje; las respuestas del invitado y estas pruebas no consumen saldo.</small></section>

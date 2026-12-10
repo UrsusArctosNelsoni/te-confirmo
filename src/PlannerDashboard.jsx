@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React, {useState} from "react";
 import { ArrowUpRight, CalendarDays, CircleAlert, Plus } from "lucide-react";
 import {dateLabel} from "./model.js";
@@ -28,7 +29,7 @@ export default function PlannerDashboard({events,open,create,refresh,filter,setF
       <button key={s.event.id} onClick={()=>open(s.event.id)}><span><b>{s.event.couple}</b> · {timing(s)} {s.waiting} lugares por confirmar en {s.contacts} invitaciones.{s.reviews>0 && " Respuestas por revisar: "+s.reviews+"."}</span><ArrowUpRight size={17}/></button>)}</section>}
     <section className="panel"><div className="sectionTop"><h2>Eventos</h2><button onClick={refresh}>Actualizar</button></div>
       <div className="portfolioFilters"><input aria-label="Buscar evento" placeholder="Buscar evento o sede" value={search} onChange={e=>setSearch(e.target.value)}/>
-        <select aria-label="Tipo de evento" value={type} onChange={e=>setType(e.target.value)}><option value="">Todos los tipos</option>{eventTypes.map(t=><option key={t}>{t}</option>)}</select></div>
+        <Choice aria-label="Tipo de evento" value={type} onChange={e=>setType(e.target.value)}><option value="">Todos los tipos</option>{eventTypes.map(t=><option key={t}>{t}</option>)}</Choice></div>
       {visible.map(({event:e,status,confirmed,waiting})=><button key={e.id} className="portfolioRow" onClick={()=>open(e.id)}>
         <span><small>{e.eventType||"Boda"}</small><strong>{e.couple}</strong><small><CalendarDays size={13}/> {dateLabel(e.date)}{e.venue && " · "+e.venue}</small></span>
         <span><b>{confirmed}</b> lugares confirmados<br/>{waiting} por confirmar</span><span className="portfolioState">{status}</span><ArrowUpRight size={17}/></button>)}

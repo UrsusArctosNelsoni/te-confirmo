@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test scripts/*.test.js"
+    "test": "node --test scripts/*.test.js",
+    "prebuild": "node scripts/build-geography.cjs",
+    "predev": "node scripts/build-geography.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.80.0",
@@ -19,6 +21,7 @@
     "pdfjs-dist": "4.10.38"
   },
   "devDependencies": {
-    "vite": "^7.2.0"
+    "vite": "^7.2.0",
+    "country-state-city": "3.2.1"
   }
 }
