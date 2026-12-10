@@ -290,7 +290,7 @@ footer {
   border-radius: 18px;
   background:
     linear-gradient(90deg, #193e32 35%, #254f42c9 65%, #254f4255),
-    url("/wedding.jpg") center 52% / cover;
+    var(--event-cover, url("/wedding.jpg")) center 52% / cover;
   color: white;
 }
 .banner .eyebrow {
@@ -792,3 +792,5 @@ button svg {
   header:has(.workspaceNav) {flex-wrap: wrap; gap: .5rem;}
   .workspaceNav {flex-wrap: wrap; gap: .4rem;}
 }
+
+.banner .eventCoverButton{position:absolute;top:12px;right:12px;bottom:auto;min-height:38px;width:38px;background:#fffefaec;border-radius:50%;padding:0}.banner h1{padding-right:35px}.eventLocation{display:grid;gap:12px}.eventMatches{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:white}.eventMatches button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0}.eventMatches small{display:block;padding:5px 12px}

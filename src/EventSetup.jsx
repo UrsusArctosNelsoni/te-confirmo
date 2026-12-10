@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Heart, Sparkles, Flower2, Cake, Utensils, Mic, CalendarDays, Upload} from "lucide-react";
 import {eventTypes, dayOffset, mexicoDate} from "./portfolio.js";
 import {fresh, dateLabel} from "./model.js";
+import EventLocation from "./EventLocation.jsx";
 import "./event-setup.css";
 
 const icons = [Heart, Sparkles, Flower2, Cake, Utensils, Mic, CalendarDays];
@@ -34,10 +35,10 @@ export default function EventSetup({save,finish,back}) {
     {step===0 && <div className="tcOccasions">{eventTypes.map((type,i)=>{const Icon=icons[i]||CalendarDays;return <button key={type} aria-pressed={event.eventType===type}
       onClick={()=>{setEvent({...event,eventType:type});setStep(1);}}><Icon size={24}/>{type}</button>;})}</div>}
     {step===1 && <form onSubmit={details}><label>{event.eventType==="Boda"?"Nombres de la pareja":"Nombre del evento"}<input required value={event.couple} placeholder={event.eventType==="Boda"?"Ej. Sofía y Santiago":"Ej. Los quince de Valentina"} onChange={e=>setEvent({...event,couple:e.target.value})}/></label>
-      <label>Fecha del evento<input type="date" required min={today} value={event.date} onChange={e=>setEvent({...event,date:e.target.value})}/></label>
+      <div className="eventDateRow"><label>Fecha del evento<input type="date" required min={today} value={event.date} onChange={e=>setEvent({...event,date:e.target.value})}/></label>
       <fieldset><legend>Cierre de confirmaciones</legend><div>{[3,7,14].map(n=><button key={n} type="button" aria-pressed={lead===n} onClick={()=>setLead(n)}>{n} días antes</button>)}</div>
-      {deadline && <small>Recibe respuestas hasta el {dateLabel(deadline)}.</small>}</fieldset>
-      <details><summary>Agregar lugar (opcional)</summary><label>Lugar de celebración<input value={event.venue} onChange={e=>setEvent({...event,venue:e.target.value})}/></label></details>
+      {deadline && <small>Recibe respuestas hasta el {dateLabel(deadline)}.</small>}</fieldset></div>
+      <details><summary>Agregar ubicación (opcional)</summary><EventLocation value={event} change={setEvent}/></details>
       <button className="primary" type="submit">Continuar <ArrowRight size={16}/></button></form>}
     {step===2 && <><p className="tcEventSummary"><strong>{event.couple}</strong> · {dateLabel(event.date)}</p><p>Importa tu archivo de Excel, CSV o Google Sheets. También puedes agregar invitados después desde tu panel.</p>
       <div className="tcFinish"><button disabled={busy} className="primary" onClick={()=>create(true)}><Upload size={17}/> Importar lista</button>

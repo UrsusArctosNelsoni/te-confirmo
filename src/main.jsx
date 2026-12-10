@@ -51,6 +51,8 @@ import { plan } from "./schedule.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
+import BannerPhoto from "./BannerPhoto.jsx";
+import EventLocation from "./EventLocation.jsx";
 import EventSetup from "./EventSetup.jsx";
 import AccountEntry from "./AccountEntry.jsx";
 import MarketingV2 from "./MarketingV2.jsx";
@@ -455,9 +457,7 @@ function WeddingForm({ w, save, close, user }) {
             />
           </label>
         </div>
-        {fld("venue", "Lugar de celebración")}
-        {fld("link", "Sitio del evento o enlace al mapa", "url")}
-        {fld("attachment", "Enlace a invitación PDF o imagen", "url")}
+        <EventLocation value={d} change={D}/>
         {(
           <label>
             Subir PDF o imagen
@@ -943,7 +943,8 @@ function App() {
             {role !== "planner" && <div className="deskbar"><strong>Mi evento</strong></div>}
             {w ? (
               <>
-                <div className="banner">
+                <div className="banner" style={w.bannerPhoto ? {"--event-cover": `url("${w.bannerPhoto}")`} : undefined}>
+                  <BannerPhoto key={w.id} notify={notify} savePhoto={photo=>save({...w,bannerPhoto:photo})}/>
                   <div className="eyebrow">
                     <i /> {w.eventType || "Boda"}
                   </div>
@@ -951,7 +952,7 @@ function App() {
                   <p>
                     <CalendarDays size={16} />
                     {dateLabel(w.date)} <MapPin size={16} />
-                    {w.venue || "Lugar por definir"}
+                    {w.city || w.venue || "Ciudad por definir"}
                   </p>
                   <button onClick={() => D("details")}>
                     Editar evento <ArrowUpRight size={15} />
