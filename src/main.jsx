@@ -38,6 +38,7 @@ import {
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
 import AttachmentPreview from "./AttachmentPreview.jsx";
+import GuestTable from "./GuestTable.jsx";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
 import Profile from "./Profile.jsx";
 import { plan } from "./schedule.js";
@@ -205,8 +206,6 @@ function Dialog({ title, close, children }) {
   );
 }
 function Importer({ w, save, close }) {
-  const [corrections, setCorrections] = useState({}),
-    [page, setPage] = useState(0);
   const [rows, R] = useState(null),
     [map, M] = useState({}),
     [url, U] = useState(""),
@@ -218,8 +217,7 @@ function Importer({ w, save, close }) {
     try {
       const r = await fn();
       R(r);
-      setCorrections({});
-      setPage(0);
+
       M(mapping(r[0]));
     } catch (e) {
       E(e.message);
@@ -228,8 +226,8 @@ function Importer({ w, save, close }) {
     }
   }
   const data = React.useMemo(
-    () => (rows ? review(rows.slice(1), map, w.guests, corrections) : []),
-    [rows, map, w.guests, corrections],
+    () => (rows ? review(rows.slice(1), map, w.guests) : []),
+    [rows, map, w.guests],
   );
   const valid = data.filter((x) => !x.error);
   return (
@@ -318,8 +316,7 @@ function Importer({ w, save, close }) {
                   value={map[k]}
                   onChange={(e) => {
                     M({ ...map, [k]: Number(e.target.value) });
-                    setCorrections({});
-                    setPage(0);
+
                   }}
                 >
                   <option value={-1}>
@@ -334,64 +331,7 @@ function Importer({ w, save, close }) {
               </label>
             ))}
           </div>
-          <h3>
-            {valid.length} listas · {data.length - valid.length} por revisar
-          </h3>
-          <p>
-            Revisa la separación sugerida. Abre un nombre para corregirlo antes
-            de importar.
-          </p>
-          <div className="scroll">
-            {data.slice(page * 20, (page + 1) * 20).map((x) => (
-              <details key={x.line}>
-                <summary>
-                  {x.g.originalName || "Sin nombre"} ·{" "}
-                  {x.error || x.g.seats + " lugar(es)"}
-                </summary>
-                <small>
-                  Original: {x.g.originalName} · {x.g.phone} · {x.g.email}
-                </small>
-                <div className="formGrid">
-                  {Object.entries({
-                    firstName: "Primer nombre",
-                    additionalNames: "Otros nombres",
-                    firstSurname: "Primer apellido",
-                    secondSurname: "Segundo apellido",
-                  }).map(([key, label]) => (
-                    <label key={key}>
-                      {label}
-                      <input
-                        value={x.g[key]}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          setCorrections((old) => ({
-                            ...old,
-                            [x.line - 2]: { ...old[x.line - 2], [key]: value },
-                          }));
-                        }}
-                      />
-                    </label>
-                  ))}
-                </div>
-              </details>
-            ))}
-          </div>
-          {data.length > 20 && (
-            <div className="actions">
-              <button disabled={page === 0} onClick={() => setPage(page - 1)}>
-                Anterior
-              </button>
-              <span>
-                {page + 1} / {Math.ceil(data.length / 20)}
-              </span>
-              <button
-                disabled={(page + 1) * 20 >= data.length}
-                onClick={() => setPage(page + 1)}
-              >
-                Siguiente
-              </button>
-            </div>
-          )}
+          {valid.length < data.length && <p role="status">{data.length - valid.length} filas omitidas · {Array.from(new Set(data.filter(row => row.error).map(row => row.error))).join(", ")}</p>}
           <button className="plain" onClick={() => R(null)}>
             Elegir otro archivo
           </button>
@@ -633,7 +573,7 @@ function Messages({ w, save, cloud, notify }) {
         if (!(w.demoCapacity >= w.guests.length)) throw Error("Revisa el paquete de prueba primero.");
         const jobs = plan(w);
         if (!jobs.length) throw Error("No hay invitaciones elegibles.");
-        if (await save({ ...w, demoScheduled: jobs.length }))
+        if (await save({ ...w, demoScheduled: jobs.length, demoInvites: [...new Set([...(w.demoInvites || []), ...jobs.filter(j => j.kind === "invite").map(j => j.guest)])] }))
           notify("Programación de prueba: " + jobs.length + " mensajes. No se realizan envíos.");
       } catch (e) { notify(e.message); }
       return;
@@ -889,12 +829,6 @@ function App() {
   const close = () => D("");
   const confirmed = w?.guests.reduce((n, g) => n + g.confirmed, 0) || 0,
     seats = w?.guests.reduce((n, g) => n + g.seats, 0) || 0;
-  const filtered =
-    w?.guests.filter(
-      (g) =>
-        (filter === "Todos" || filter === g.status) &&
-        (g.name + " " + g.phone).toLowerCase().includes(search.toLowerCase()),
-    ) || [];
   return (
     <>
       {screen === "home" ? (
@@ -1078,85 +1012,9 @@ function App() {
                         </button>
                       </div>
                     </div>
-                    <div className="tools">
-                      <label>
-                        <Search size={17} />
-                        <input
-                          aria-label="Buscar invitados"
-                          placeholder="Buscar nombre o teléfono"
-                          value={search}
-                          onChange={(e) => Q(e.target.value)}
-                        />
-                      </label>
-                      <select
-                        aria-label="Filtrar por respuesta"
-                        value={filter}
-                        onChange={(e) => F(e.target.value)}
-                      >
-                        {[
-                          "Todos",
-                          "Pendiente",
-                          "Confirmado",
-                          "Declinado",
-                          "Revisar",
-                        ].map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
-                      </select>
-                      <button onClick={reload}>Actualizar</button>
-                    </div>
-                    <div className="tableWrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            {[
-                              "Invitado",
-                              "Lugares",
-                              "Respuesta",
-                              "Confirmados",
-                              "",
-                            ].map((x, i) => (
-                              <th key={i}>{x}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filtered.map((g) => (
-                            <tr key={g.id}>
-                              <td>
-                                <strong>{g.name}</strong>
-                                <small>{g.phone}</small>
-                              </td>
-                              <td>{g.seats}</td>
-                              <td>
-                                <span className={"state " + g.status}>
-                                  {g.status}
-                                </span>
-                              </td>
-                              <td>{g.confirmed}</td>
-                              <td>
-                                <button
-                                  aria-label={"Revisar a " + g.name}
-                                  onClick={() => {
-                                    G(g);
-                                    D("guest");
-                                  }}
-                                >
-                                  <ArrowUpRight size={16} />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    {!filtered.length && (
-                      <p>
-                        {w.guests.length
-                          ? "No hay coincidencias."
-                          : "Importa tu lista para comenzar."}
-                      </p>
-                    )}
+                    <GuestTable key={w.id} w={w} save={save} cloud={screen === "cloud"} notify={notify}
+                      reload={reload} packages={() => T("Mensajes")} edit={g => { G(g); D("guest"); }} />
+
                   </div>
                 )}
               </>
