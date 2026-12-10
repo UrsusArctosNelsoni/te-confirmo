@@ -51,6 +51,7 @@ import { plan } from "./schedule.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
+import EventSetup from "./EventSetup.jsx";
 import AccountEntry from "./AccountEntry.jsx";
 import MarketingV2 from "./MarketingV2.jsx";
 const money = (n) =>
@@ -884,6 +885,7 @@ function App() {
       notify(e.message);
     }
   }
+  const creatingIndividual = !legacyPage && role === "individual" && dialog === "new";
   const close = () => D("");
   const confirmed = w?.guests.reduce((n, g) => n + g.confirmed, 0) || 0,
     seats = w?.guests.reduce((n, g) => n + g.seats, 0) || 0;
@@ -928,7 +930,9 @@ function App() {
             </nav>
           </header>
           {editingProfile ? <Profile current={role} multiple={screen === "cloud" && list.length > 1}
-            submit={chooseProfile} cancel={() => editProfile(false)} /> : <div className={role === "planner" ? "plannerShell" : undefined}>
+            submit={chooseProfile} cancel={() => editProfile(false)} /> : creatingIndividual ? <EventSetup save={save}
+              back={()=>{D("");window.location.hash="/perfil";}}
+              finish={importNow=>{T("Invitados");D(importNow ? "import" : "");}}/> : <div className={role === "planner" ? "plannerShell" : undefined}>
             {role === "planner" && <PlannerSidebar events={list} event={w} overview={overview} filter={portfolioFilter} tab={tab}
               showPortfolio={value=>{setPortfolioFilter(value);setOverview(true);}}
               showTab={value=>{T(value);setOverview(false);}} chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
@@ -1106,7 +1110,7 @@ function App() {
           )}
         </Dialog>
       )}
-      {["new", "details"].includes(dialog) && (
+      {!creatingIndividual && ["new", "details"].includes(dialog) && (
         <WeddingForm
           user={screen === "cloud" ? session?.user : null}
           w={dialog === "new" ? fresh() : w}
