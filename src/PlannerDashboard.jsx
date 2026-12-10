@@ -4,8 +4,8 @@ import {dateLabel} from "./model.js";
 import {eventSummary,eventTypes,mexicoDate} from "./portfolio.js";
 import "./planner-dashboard.css";
 
-export default function PlannerDashboard({events,open,create,refresh}) {
-  const [filter,setFilter]=useState("Todos"), [type,setType]=useState(""), [search,setSearch]=useState("");
+export default function PlannerDashboard({events,open,create,refresh,filter,setFilter}) {
+  const [type,setType]=useState(""), [search,setSearch]=useState("");
   const summaries=events.map(e=>eventSummary(e,mexicoDate())).sort((a,b)=>a.days-b.days);
   const attention=summaries.filter(s=>s.status==="Requiere atención");
   const statuses=["Todos","Requiere atención","En curso","Finalizado"];

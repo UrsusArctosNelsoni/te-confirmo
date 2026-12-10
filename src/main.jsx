@@ -39,6 +39,7 @@ import {
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
 import AttachmentPreview from "./AttachmentPreview.jsx";
+import PlannerSidebar from "./PlannerSidebar.jsx";
 import PlannerDashboard from "./PlannerDashboard.jsx";
 import {eventTypes, mexicoDate, dayOffset} from "./portfolio.js";
 import GuestTable from "./GuestTable.jsx";
@@ -715,6 +716,7 @@ function App() {
     [screen, A] = useState("home"),
     [role, setRole] = useState(""),
     [overview, setOverview] = useState(true),
+    [portfolioFilter,setPortfolioFilter] = useState("Todos"),
     [editingProfile, editProfile] = useState(false),
     [list, L] = useState([]),
     [id, I] = useState(""),
@@ -761,7 +763,7 @@ function App() {
   function openCloud(ls, user) {
     const stored = user.user_metadata?.teConfirmoRole;
     const chosen = stored === "planner" || (stored === "individual" && ls.length <= 1) ? stored : "";
-    L(ls); I(ls[0]?.id || ""); setRole(chosen); setOverview(true); A("cloud");
+    L(ls); I(ls[0]?.id || ""); setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); A("cloud");
     editProfile(!chosen);
     D(chosen === "individual" && !ls.length ? "new" : ""); T("Invitados"); Q(""); F("Todos");
   }
@@ -788,7 +790,7 @@ function App() {
     }
     localStorage.setItem(key, JSON.stringify(ls));
     localStorage.setItem(previewKey + ".role", chosen);
-    setRole(chosen); setOverview(true); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
+    setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
   }
   function demo() {
     try {
@@ -804,7 +806,7 @@ function App() {
       if (chosen === "individual" && list.length > 1) throw Error("Esta cuenta administra varias bodas.");
       const { error } = await db.auth.updateUser({ data: { teConfirmoRole: chosen } });
       if (error) throw error;
-      setRole(chosen); setOverview(true); editProfile(false); D(chosen === "individual" && !list.length ? "new" : "");
+      setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); editProfile(false); D(chosen === "individual" && !list.length ? "new" : "");
     } catch (e) { notify(e.message); }
   }
   async function save(next) {
@@ -868,7 +870,7 @@ function App() {
               <Logo />
             </button>
             <nav className="workspaceNav">
-              {role && !editingProfile && <button onClick={() => editProfile(true)}>Mi perfil</button>}
+              {role && role !== "planner" && !editingProfile && <button onClick={() => editProfile(true)}>Mi perfil</button>}
               <span className="pill">
                 {screen === "cloud" ? "Mi cuenta" : "Demo local"}
               </span>
@@ -884,11 +886,15 @@ function App() {
             </nav>
           </header>
           {editingProfile ? <Profile current={role} multiple={screen === "cloud" && list.length > 1}
-            submit={chooseProfile} cancel={() => editProfile(false)} /> : <main className="desk">
-            {role === "planner" && overview ? <PlannerDashboard events={list} create={()=>D("new")} refresh={reload}
+            submit={chooseProfile} cancel={() => editProfile(false)} /> : <div className={role === "planner" ? "plannerShell" : undefined}>
+            {role === "planner" && <PlannerSidebar events={list} event={w} overview={overview} filter={portfolioFilter} tab={tab}
+              showPortfolio={value=>{setPortfolioFilter(value);setOverview(true);}}
+              showTab={value=>{T(value);setOverview(false);}} chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
+              create={()=>D("new")} settings={()=>D("details")} profile={()=>editProfile(true)}/>}
+            <main className="desk">
+            {role === "planner" && overview ? <PlannerDashboard filter={portfolioFilter} setFilter={setPortfolioFilter} events={list} create={()=>D("new")} refresh={reload}
               open={eventId=>{I(eventId);T("Invitados");setOverview(false);}}/> : <>
-            {role === "planner" ? <div className="deskbar"><button onClick={()=>setOverview(true)}><ChevronLeft size={16}/> Mis eventos</button></div>
-              : <div className="deskbar"><strong>Mi evento</strong></div>}
+            {role !== "planner" && <div className="deskbar"><strong>Mi evento</strong></div>}
             {w ? (
               <>
                 <div className="banner">
@@ -936,7 +942,7 @@ function App() {
                     </div>
                   ))}
                 </div>
-                <div className="tabs">
+                {role !== "planner" && <div className="tabs">
                   {["Invitados", "Plantillas", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
@@ -946,7 +952,7 @@ function App() {
                       {x}
                     </button>
                   ))}
-                </div>
+                </div>}
                 {tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
@@ -1018,7 +1024,7 @@ function App() {
             ) : (
               <button onClick={() => D("new")}>Crear mi primer evento</button>
             )}
-          </>}</main>}
+          </>}</main></div>}
         </>
       )}
       {dialog === "account" && (
