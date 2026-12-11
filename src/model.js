@@ -72,7 +72,7 @@ export const details = (w) =>
   [
     w.venue,
     w.link,
-    w.templateMedia?.[w.design] === undefined && weddingAttachment(w).kind === "none" ? w.attachment : "",
+    !w.sharedInvitation && w.templateMedia?.[w.design] === undefined && weddingAttachment(w).kind === "none" ? w.attachment : "",
   ]
     .filter(Boolean)
     .join(" · ") || "Consulta los detalles con la organización.";
@@ -89,8 +89,15 @@ export function weddingAttachment(w) {
   }
   return { kind: "none", url: "" };
 }
-export const mediaFor = (w, design = w.design) =>
-  w.templateMedia?.[design] || weddingAttachment(w);
+export function mediaFor(w, design = w.design) {
+  if (w.templateMedia?.[design]) return w.templateMedia[design];
+  const shared = w.sharedInvitation;
+  if (shared?.kind === "document") return shared;
+  if (shared?.kind === "image" && shared.urls?.[design % 3]) {
+    return { kind: "image", url: shared.urls[design % 3], name: shared.name, composed: true };
+  }
+  return weddingAttachment(w);
+}
 export const uid = () => crypto.randomUUID();
 export function capacity(n) {
   return n <= 400 ? Math.max(100, Math.ceil(n / 100) * 100) : Math.max(500, n);

@@ -1,4 +1,5 @@
 import "./template-choices.css";
+import InvitationUpload from "./InvitationUpload.jsx";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
 import React, { useState } from "react";
@@ -104,7 +105,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
 }
 
 function TemplateArtwork({ w, media, index }) {
-  if (media.url && media.kind !== "none") return <div className="templateArtwork actualArtwork">
+  if (media.url && media.kind !== "none") return <div className={"templateArtwork actualArtwork" + (media.composed ? " composedArtwork" : "")}>
     <AttachmentPreview media={media} artworkOnly />
   </div>;
   return <div className={"templateArtwork art" + (index % 3)}>
@@ -140,7 +141,8 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isInvite = stage === "invite";
   const custom = index === customIndex;
   const [copy, setCopy] = useState(customCopy(w, stage));
-  const [media, setMedia] = useState(mediaFor(w, index)),
+  const [initialMedia] = useState(() => mediaFor(w, index));
+  const [media, setMedia] = useState(initialMedia),
     [person, setPerson] = useState(w.guests[0]?.id || ""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -151,7 +153,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   };
   const draft = {
     ...(isInvite ? w : selectTemplate(w, stage, index)),
-    ...(isInvite ? { design: index, templateMedia: { ...w.templateMedia, [index]: media } }
+    ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
     ...(custom && { customMessages: { ...w.customMessages, [stage]: copy.trim() } }),
   };
@@ -307,7 +309,7 @@ export default function Gallery({ w, save, user, Dialog }) {
   const [stage, setStage] = useState("invite"),
     [query, Q] = useState(""),
     [group, F] = useState("Todas"),
-    [open, O] = useState(null);
+    [open, O] = useState(null), [uploadOpen, setUploadOpen] = useState(false);
   const normalized = (s) =>
     s
       .normalize("NFD")
@@ -350,7 +352,9 @@ export default function Gallery({ w, save, user, Dialog }) {
           <h2>Plantillas de mensajes</h2>
           <p>Elige un mensaje y pruébalo con los datos de tus invitados.</p>
         </div>
-        <label className="catalogSearch">
+        <div className="catalogTools">
+          {stage === "invite" && <button type="button" onClick={()=>setUploadOpen(true)}>{w.sharedInvitation?.kind === "image" ? "Ajustar foto o cambiar archivo" : "Subir foto o PDF"}</button>}
+          <label className="catalogSearch">
           <Search size={17} />
           <input
             aria-label="Buscar plantillas"
@@ -358,7 +362,7 @@ export default function Gallery({ w, save, user, Dialog }) {
             value={query}
             onChange={(e) => Q(e.target.value)}
           />
-        </label>
+        </label></div>
       </div>
       <div className="stageNav" aria-label="Etapas del mensaje">
         {Object.entries(stages).filter(([key])=>key!=="eventDetails" || !user || w.entitlements?.eventDetails===true).map(([key, item]) => <button key={key}
@@ -427,6 +431,7 @@ export default function Gallery({ w, save, user, Dialog }) {
       </div>
       {!matches.length && <p>No hay plantillas con esa búsqueda.</p>}
       </>}
+      {uploadOpen && <InvitationUpload w={w} user={user} save={save} Dialog={Dialog} close={()=>setUploadOpen(false)}/>}
       {open !== null && (
         <Editor
           w={w}

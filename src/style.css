@@ -803,3 +803,10 @@ button svg {
 }
 
 .banner .eventCoverButton{position:absolute;top:12px;right:12px;bottom:auto;min-height:38px;width:38px;background:#fffefaec;border-radius:50%;padding:0}.banner h1{padding-right:35px}.eventLocation{display:grid;gap:12px}.eventMatches{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:white}.eventMatches button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0}.eventMatches small{display:block;padding:5px 12px}
+
+.catalogTools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-width:0; }
+.catalogTools .catalogSearch { min-width:0; max-width:100%; }
+.templateArtwork.composedArtwork { height:auto; aspect-ratio:9 / 5; }
+.sharedInvite { display:grid; gap:12px; padding:0; margin:0; min-width:0; border:0; }
+.sharedInvite canvas { touch-action:none; cursor:grab; display:block; width:100%; height:auto; border-radius:9px; }
+.sharedInvite input[type=range] { width:100%; padding:0; accent-color:var(--green); }
