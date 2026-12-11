@@ -2,10 +2,10 @@ import {selection} from "./journey.js";
 export function flowSettings(w, demo = false) {
   const limit = Number.isInteger(w.flowLimit) ? Math.min(5,Math.max(2,w.flowLimit)) : 5;
   const thanks = w.flowThanks !== false;
-  const directions = !!w.directions && !!(w.link || w.venue) && limit >= 2 + Number(thanks);
+  const directions = !!w.directions && (demo || (!!(w.link || w.venue) && limit >= 2 + Number(thanks)));
   const eventDetails = !!w.sendEventDetails && (demo || w.entitlements?.eventDetails === true)
-    && limit > 1 + Number(thanks) + Number(directions);
-  const rounds = Math.max(0, Math.min(3, w.rounds ?? 2, limit-1-Number(thanks)-Number(directions)-Number(eventDetails)));
+    && (demo || limit > 1 + Number(thanks) + Number(directions));
+  const rounds = Math.max(0, Math.min(3, w.rounds ?? 2, demo ? 3 : limit-1-Number(thanks)-Number(directions)-Number(eventDetails)));
   const days = [1,3,7,10].includes(w.flowDays) ? w.flowDays : 7;
   return {limit,thanks,directions,eventDetails,rounds,days};
 }
@@ -27,5 +27,6 @@ export function scenario(w,after,seats,demo = false) {
     if(f.directions) path.push("reminder");
     if(f.eventDetails) path.push("eventDetails");
   }
-  return {sent:path.slice(0,f.limit),omitted:path.slice(f.limit)};
+  const connected = w.flowEmptySlots?.includes("invite") ? [] : path.filter(id => !w.flowEmptySlots?.includes(id));
+  return {sent:connected.slice(0,f.limit),omitted:connected.slice(f.limit)};
 }
