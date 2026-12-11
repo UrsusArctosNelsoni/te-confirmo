@@ -35,8 +35,12 @@ export function preset(i, overrides = {}) {
   const defaults = {round:[1.5,1.5],rectangle:[2.4,.9],square:[1,1],half:[1.8,.9],cocktail:[.8,.8],honor:[3.6,.9]};
   return overrides[typeKey(i)] || defaults[i.shape] || defaults.rectangle;
 }
-export function placementError(i, room, items) {
-  if(!fits(i,room)) return "El elemento debe quedar dentro del salón.";
+export function placementError(i, room) {
+  return fits(i, room) ? "" : "El elemento debe quedar dentro del salón.";
+}
+
+// Prefer a clear spot when the palette is clicked without a drop position.
+export function hasSpaceForNewItem(i, items) {
   const [w,h]=size(i);
   const overlaps=items.some(other=>{
     if(i.id===other.id || (i.kind!=="table" && other.kind!=="table")) return false;
@@ -45,7 +49,7 @@ export function placementError(i, room, items) {
     return i.x < other.x+ow+gap && i.x+w+gap > other.x &&
       i.y < other.y+oh+gap && i.y+h+gap > other.y;
   });
-  return overlaps ? "Deja libre el espacio de la mesa y sus sillas." : "";
+  return !overlaps;
 }
 export function defaultRoom(items){
   return {shape:"rectangle",width:Math.ceil(Math.max(800,...items.map(i=>i.x+size(i)[0]+20))/unit),depth:Math.ceil(Math.max(600,...items.map(i=>i.y+size(i)[1]+20))/unit),cutWidth:4,cutDepth:4};
@@ -75,7 +79,5 @@ export function align(items,r){
       result.set(i.id,{...i,x,y});edge=x+size(i)[0]+10;
     }
   }
-  const aligned=items.map(i=>result.get(i.id)||i);
-  for(const i of result.values()){const error=placementError(i,r,aligned);if(error) throw Error(error);}
-  return aligned;
+  return items.map(i=>result.get(i.id)||i);
 }

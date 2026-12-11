@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {Armchair,Bath,DoorOpen,Flag,Flower2,Gift,GripVertical,Grid,Maximize,Minus,Music,Plus,Square,Users,Utensils,Wine} from "lucide-react";
 import Choice from "./Choice.jsx";
 import {objects,tables,occupied,partySize,assignParty,renumber} from "./seating.js";
-import {unit,tableTypes,groups,size,defaultRoom,boundary,fits,align,preset,typeKey,placementError} from "./venue.js";
+import {unit,tableTypes,groups,size,defaultRoom,boundary,fits,align,preset,typeKey,placementError,hasSpaceForNewItem} from "./venue.js";
 import "./seating.css";
 
 const icons={"Pista de baile":Grid,"Escenario":Flag,"Cabina de DJ":Music,"Mesa de regalos":Gift,"Barra":Wine,"Bufé":Utensils,"Baños":Bath,"Entrada principal":DoorOpen,"Salida de emergencia":DoorOpen,"Cocina":Utensils,"Sala lounge":Armchair,"Planta":Flower2};
@@ -71,12 +71,12 @@ export default function SeatingPlan({w,save,onBack}){
     const [a,b]=size(obj);
     let x,y;
     if(pos){x=Math.round(pos.x-a/2);y=Math.round(pos.y-b/2);}
-    else {outer:for(y=16;y<H;y+=24){for(x=16;x<W;x+=24){if(!placementError({...obj,x,y},room,items))break outer;}}}
-    const error=placementError({...obj,x,y},room,items);if(error){tell(error);return;}
+    else {outer:for(y=16;y<H;y+=24){for(x=16;x<W;x+=24){if(fits(obj,room,x,y) && hasSpaceForNewItem({...obj,x,y},items))break outer;}}}
+    const error=placementError({...obj,x,y},room);if(error){tell(error);return;}
     select(obj.id);pick("");persist({...w,floorPlan:[...items,{...obj,x,y}]},"Elemento agregado.");
   }
   function assign(id,tableId){try{persist(assignParty(w,id,tableId),"Asignación guardada.");pick("");}catch(e){tell(e.message);}}
-  function move(i,x,y){x=Math.round(x);y=Math.round(y);const error=placementError({...i,x,y},room,items);if(error){tell(error+" Se conservó la posición anterior.");return;}persist({...w,floorPlan:items.map(o=>o.id===i.id?{...o,x,y}:o)},"Posición guardada.");}
+  function move(i,x,y){x=Math.round(x);y=Math.round(y);const error=placementError({...i,x,y},room);if(error){tell(error+" Se conservó la posición anterior.");return;}persist({...w,floorPlan:[...items.filter(o=>o.id!==i.id),{...i,x,y}]},"Posición guardada.");}
   function down(e,i){
     if(busy||e.button!==0)return;
     e.stopPropagation();svg.current.setPointerCapture(e.pointerId);
@@ -86,7 +86,7 @@ export default function SeatingPlan({w,save,onBack}){
   function motion(e){
     const d=gesture.current;if(!d)return;
     if(d.pan){const p=point(e.clientX,e.clientY,svg.current);view({...d.camera,x:d.camera.x+p.x-d.p.x,y:d.camera.y+p.y-d.p.y});}
-    else if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>3 || d.moved){d.moved=true;const p=point(e.clientX,e.clientY);const candidate={...d.i,x:d.i.x+p.x-d.p.x,y:d.i.y+p.y-d.p.y};preview({...candidate,blocked:!!placementError(candidate,room,items)});}
+    else if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>3 || d.moved){d.moved=true;const p=point(e.clientX,e.clientY);const candidate={...d.i,x:d.i.x+p.x-d.p.x,y:d.i.y+p.y-d.p.y};preview({...candidate,blocked:!!placementError(candidate,room)});}
   }
   function up(e){
     const d=gesture.current;gesture.current=null;preview(null);
@@ -103,7 +103,7 @@ export default function SeatingPlan({w,save,onBack}){
     const key=resize.key;
     const plan=items.map(i=>i.kind==="table" && typeKey(i)===key?{...i,dimensions}:i);
     for(const i of plan.filter(i=>i.kind==="table" && typeKey(i)===key)){
-      const error=placementError(i,room,plan);
+      const error=placementError(i,room);
       if(error){tell("Mesa "+i.number+": "+error+" Se conservaron las medidas anteriores.");return;}
     }
     persist({...w,floorPlan:plan,tableDimensions:{...w.tableDimensions,[key]:dimensions}},"Medidas del tipo de mesa guardadas.");
