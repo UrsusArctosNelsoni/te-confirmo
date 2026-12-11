@@ -21,11 +21,16 @@ export default function MessageEditor({ value, change, standard }) {
   return <fieldset className="fixedCopy">
     <legend>Texto del mensaje</legend>
     <small>{standard ? "Edita el texto alrededor de los campos de la plantilla." : "Escribe tu mensaje."}</small>
+    {value.includes("{nombre}") && !value.includes("{apellidos}") && <button type="button"
+      disabled={value.length + " {apellidos}".length > 800}
+      onClick={()=>{change(value.replace("{nombre}", "{nombre} {apellidos}"));setNotice("");}}>
+      Añadir apellidos después del nombre
+    </button>}
     <div className="messageParts">{parts.map((part, i) => {
       if (i % 2) {
         if (standard.includes(part)) return <span key={i} className="fixedToken">{part}</span>;
         return <button type="button" key={i} className="fixedToken" aria-label={"Quitar " + part}
-          onClick={() => updateText(i, "")}>{part} ×</button>;
+          onClick={() => {const next=parts.slice();next[i]="";if(part==="{apellidos}")next[i-1]=next[i-1].replace(/ $/,"");change(next.join(""));setNotice("");}}>{part} ×</button>;
       }
       return <div key={i} className="messageSegment" data-text={part + " "}>
         <textarea rows={1} cols={1} aria-label={"Texto del mensaje, parte " + (i / 2 + 1)}

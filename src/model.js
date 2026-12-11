@@ -55,10 +55,10 @@ const stageFields = {
 export const customFields = Object.fromEntries(Object.entries(stageFields).map(([stage, keys]) =>
   [stage, [...new Set([...keys, ...guestFields])]]));
 
-export function messageFields(w, g, stage) {
+export function messageFields(w, g) {
   const names = g.firstName ? g : splitName(g.name || "");
   return {
-    nombre: stage === "invite" ? greetingName(g) : g.name,
+    nombre: [names.firstName, names.additionalNames].filter(Boolean).join(" "),
     pareja: w.couple, fecha: dateLabel(w.date), cierre: w.deadline || "",
     cupo: String(g.seats ?? 0), lugares: seatLabel(g.seats ?? 0),
     confirmados: seatLabel(g.confirmed ?? 0), ubicacion: [w.venue,w.link].filter(Boolean).join(" · "),

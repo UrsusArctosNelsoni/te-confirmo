@@ -27,7 +27,7 @@ export default function FlowTrial({ w, guest, demo }) {
   }
   function reset() { setRound(0); setAnswer(""); setSeats(""); setConfirmed(0); setAdvanced(0); }
   return <>
-    <ChatPreviewFrame scrollKey={(round || answer) && [round,answer,confirmed,advanced].join("-")}>
+    <ChatPreviewFrame scrollKey={[round,answer,confirmed,advanced].join("-")}>
       {prefix.map(message)}
       {!answer && <div className="replyKeys">
         <button onClick={()=>{setAnswer("Sí"); if(guest.seats===1)setConfirmed(1);}}>Sí, confirmo</button>
