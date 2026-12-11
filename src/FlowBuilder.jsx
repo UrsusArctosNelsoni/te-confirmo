@@ -1,9 +1,10 @@
+import FlowTrial from "./FlowTrial.jsx";
 import Choice from "./Choice.jsx";
 import React,{useState} from "react";
 import {ArrowDown,CheckCheck,GitBranch,GripVertical,Trash2} from "lucide-react";
 import {templates,invite,details,question,mediaFor} from "./model.js";
 import {stages,stageMessage,favorites,selectTemplate} from "./journey.js";
-import {flowSettings,slotStage,slotIndex,scenario} from "./flow.js";
+import {flowSettings,slotStage,slotIndex} from "./flow.js";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import "./flow-builder.css";
 
@@ -17,13 +18,13 @@ function Bubble({w,g,stage,index}) {
   </div></div>;
 }
 
-export default function FlowBuilder({w,save,demo}) {
+export default function FlowBuilder({w,save,demo,Dialog}) {
   const [changes,change]=useState({}),[slot,select]=useState("invite"),[guestId,guest]=useState(w.guests[0]?.id || ""),
-    [after,reply]=useState("0"),[drag,dragging]=useState(""),[busy,working]=useState(false),[notice,note]=useState("");
+    [trial,setTrial]=useState(false),[drag,dragging]=useState(""),[busy,working]=useState(false),[notice,note]=useState("");
   const draft={...w,...changes}, f=flowSettings(draft,demo);
   const g=w.guests.find(x=>x.id===guestId)||{name:"Ana Torres",firstName:"Ana",seats:2};
   const enabled=["invite",...Array.from({length:f.rounds},(_,i)=>"followup"+(i+1)),...(f.thanks?["thanks"]:[]),...(f.directions?["reminder"]:[]),...(f.eventDetails?["eventDetails"]:[])];
-  const slots=demo ? ["invite","followup1","followup2",...(f.rounds===3?["followup3"]:[]),"reminder","eventDetails","thanks"] : enabled;
+  const slots=["invite","thanks","followup1","followup2",...(f.rounds===3?["followup3"]:[]),"reminder","eventDetails"].filter(id=>demo || enabled.includes(id));
   const empty=draft.flowEmptySlots || [];
   const connected=id=>enabled.includes(id) && !empty.includes(id);
   const active=slots.includes(slot)?slot:"invite",stage=slotStage(active);
@@ -61,8 +62,6 @@ export default function FlowBuilder({w,save,demo}) {
       <Bubble w={draft} g={g} stage={src} index={idx}/></> : <button type="button" className="fbEmpty" onClick={()=>select(id)}>Arrastra una plantilla aquí para conectar esta etapa</button>}
     </article>;
   }
-  const outcome=/^\d+$/.test(after)&&Number(after)>f.rounds?"0":after;
-  const route=scenario(draft,outcome,g.seats,demo);
   const maxRounds=demo?3:f.limit-1-Number(f.thanks)-Number(f.directions)-Number(f.eventDetails);
   return <section className="flowBuilder"><div className="sectionTop"><div><h2>Flujo de mensajes</h2>
     <p>Elige qué recibe cada invitado según su respuesta.</p></div><button className="primary" disabled={busy || !Object.keys(changes).length} onClick={async()=>{
@@ -91,10 +90,11 @@ export default function FlowBuilder({w,save,demo}) {
       <aside className="fbBank"><label>Plantillas para<Choice value={active} onChange={e=>select(e.target.value)}>{slots.map(id=><option key={id} value={id}>{title(id)}</option>)}</Choice></label>
       <p>Tus favoritas de esta etapa. Puedes cambiarlas en Plantillas.</p><div className="fbLibrary">{favorites(draft,stage).map(index=><article key={stage+index} draggable onDragStart={e=>{dragging(stage);e.dataTransfer.setData("application/x-teconfirmo",JSON.stringify({stage,index}));e.dataTransfer.effectAllowed="copy";}} onDragEnd={()=>dragging("")}>
       <div className="fbNodeHead"><strong><GripVertical size={14}/>{options[index][0]}</strong><button className="templateSelect" disabled={connected(active) && slotIndex(draft,active)===index} onClick={()=>assign(active,stage,index)}>{connected(active) && slotIndex(draft,active)===index?"Seleccionada":"Usar"}</button></div><Bubble w={draft} g={g} stage={stage} index={index}/></article>)}</div></aside></div>
-    <section className="fbTest"><h3>Probar una ruta</h3><Choice aria-label="Respuesta simulada" value={outcome} onChange={e=>reply(e.target.value)}>
-      <option value="0">Confirma al recibir la invitación</option>{Array.from({length:f.rounds},(_,i)=><option key={i} value={i+1}>Confirma tras el seguimiento {i+1}</option>)}<option value="silent">Nunca responde</option><option value="decline">Declina la invitación</option></Choice>
-      <p>{route.sent.map(title).join(" → ") || "Conecta la invitación para iniciar el flujo."}</p><strong>{route.sent.length} de {f.limit} mensajes</strong>
-      {route.omitted.length>0 && <p>El límite deja fuera: {route.omitted.map(title).join(", ")}.</p>}
-      <small>El ejemplo de varias plazas incluye la pregunta de lugares. Cada salida consume un mensaje; las respuestas del invitado y estas pruebas no consumen saldo.</small></section>
+    <section className="fbTest"><h3>Probar una ruta</h3>
+      <p>Responde como invitado y avanza por los mensajes de este flujo. La prueba no consume saldo.</p>
+      <button disabled={!connected("invite")} onClick={()=>setTrial(true)}>Ver demo en vivo</button>
+      {!connected("invite") && <small>Conecta una invitación para iniciar la demo.</small>}
+    </section>
+    {trial && <Dialog title="Demo del flujo" close={()=>setTrial(false)}><FlowTrial w={draft} guest={g} demo={demo}/></Dialog>}
     {notice && <p role="status">{notice}</p>}</section>;
 }

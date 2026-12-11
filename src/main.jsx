@@ -1001,7 +1001,7 @@ function App() {
                     </button>
                   ))}
                 </div>}
-                {tab === "Flujo de mensajes" ? <FlowBuilder key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
+                {tab === "Flujo de mensajes" ? <FlowBuilder Dialog={Dialog} key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
                     w={w}

@@ -22,3 +22,7 @@
 .fbLibrary .fbBubble { padding:8px; }
 .fbLibrary .fbBubble p { color:inherit; font:inherit; margin:.4em 0; }
 @media(max-width:760px) { .fbBank { position:static; grid-row:1; } }
+
+.fbTest > button { justify-self:start; }
+.fbTrialControls { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; margin-top:14px; }
+.fbTrialControls p { flex-basis:100%; text-align:center; }
