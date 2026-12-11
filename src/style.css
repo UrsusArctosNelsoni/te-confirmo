@@ -854,3 +854,30 @@ button svg {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
 }
+
+.workspaceFolders.tabs {
+  position:relative;
+  z-index:1;
+  margin:20px 0 -1px;
+  padding:0 12px;
+  gap:4px;
+  align-items:stretch;
+  flex-wrap:nowrap;
+  overflow-x:auto;
+}
+.workspaceFolders.tabs button {
+  flex:none;
+  padding:10px clamp(8px,1.3vw,18px);
+  border:1px solid var(--line);
+  border-radius:12px 12px 0 0;
+  background:#e9ede4;
+  color:#52665a;
+  white-space:nowrap;
+}
+.workspaceFolders.tabs button.active {
+  border-bottom-color:#fffefa;
+  background:#fffefa;
+  color:var(--green);
+}
+.workspaceFolders.tabs button:hover { color:var(--green); }
+.workspaceFolders.tabs button:focus-visible { outline-offset:-4px; }

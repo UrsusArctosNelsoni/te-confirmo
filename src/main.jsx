@@ -989,10 +989,11 @@ function App() {
                     </div>
                   ))}
                 </div>
-                {role !== "planner" && <div className="tabs">
+                {role !== "planner" && <div className="tabs workspaceFolders" role="group" aria-label="Secciones del evento">
                   {["Invitados", "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
+                      aria-pressed={tab === x}
                       key={x}
                       onClick={() => T(x)}
                     >
