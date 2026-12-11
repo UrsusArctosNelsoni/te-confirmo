@@ -741,6 +741,30 @@ function App() {
     [email, E] = useState("");
   const saving = React.useRef(false);
   const w = list.find((v) => v.id === id) || list[0];
+  const [planId,setPlanId]=useState(()=>new URLSearchParams(location.search).get("plano"));
+  useEffect(()=>{
+    const sync=()=>setPlanId(new URLSearchParams(location.search).get("plano"));
+    window.addEventListener("popstate",sync);
+    return ()=>window.removeEventListener("popstate",sync);
+  },[]);
+  function eventTab(value){
+    if(value==="Plano de mesas" && w){
+      const url=new URL(location.href);
+      url.searchParams.set("plano",w.id);
+      history.pushState({...history.state,seatingPage:true},"",url);
+      setPlanId(w.id);
+    }else T(value);
+    setOverview(false);
+  }
+  function leavePlan(){
+    if(planId) I(planId);
+    setOverview(false);
+    if(history.state?.seatingPage){history.back();return;}
+    const url=new URL(location.href);
+    url.searchParams.delete("plano");
+    history.replaceState(history.state,"",url);
+    setPlanId(null);
+  }
   function notify(s) {
     N(s);
   }
@@ -888,6 +912,10 @@ function App() {
       notify(e.message);
     }
   }
+  const planEvent=list.find(event=>event.id===planId);
+  if(planEvent && ["local","demo","cloud"].includes(screen) && role && !editingProfile){
+    return <SeatingPlan key={planEvent.id} w={planEvent} save={save} onBack={leavePlan}/>;
+  }
   const creatingIndividual = !legacyPage && role === "individual" && dialog === "new";
   const close = () => D("");
   const confirmed = w?.guests.reduce((n, g) => n + g.confirmed, 0) || 0,
@@ -938,7 +966,7 @@ function App() {
               finish={importNow=>{T("Invitados");D(importNow ? "import" : "");}}/> : <div className={role === "planner" ? "plannerShell" : undefined}>
             {role === "planner" && <PlannerSidebar events={list} event={w} overview={overview} filter={portfolioFilter} tab={tab}
               showPortfolio={value=>{setPortfolioFilter(value);setOverview(true);}}
-              showTab={value=>{T(value);setOverview(false);}} chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
+              showTab={eventTab} chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
               create={()=>D("new")} settings={()=>D("details")} profile={()=>editProfile(true)}/>}
             <main className="desk">
             {role === "planner" && overview ? <PlannerDashboard filter={portfolioFilter} setFilter={setPortfolioFilter} events={list} create={()=>D("new")} refresh={reload}
@@ -998,13 +1026,13 @@ function App() {
                       className={tab === x ? "active" : ""}
                       aria-pressed={tab === x}
                       key={x}
-                      onClick={() => T(x)}
+                      onClick={() => eventTab(x)}
                     >
                       {x}
                     </button>
                   ))}
                 </div>}
-                {tab === "Plano de mesas" ? <SeatingPlan key={w.id} w={w} save={save}/> : tab === "Flujo de mensajes" ? <FlowBuilder Dialog={Dialog} key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
+                {tab === "Flujo de mensajes" ? <FlowBuilder Dialog={Dialog} key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
                     w={w}

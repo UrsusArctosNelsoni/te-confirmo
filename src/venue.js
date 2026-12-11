@@ -12,11 +12,40 @@ export const groups = {
   "Mobiliario":["Photo booth","Sala lounge","Planta"]
 };
 export function size(i){
+  if(i.dimensions) return i.dimensions.map(m => m * unit);
   if(i.kind==="table"){const t=tableTypes.find(t=>t[0]===i.shape)||tableTypes[1];return [t[3],t[4]];}
   if(i.kind==="Pista de baile")return [160,150];
   if(["Pared","Ventana"].includes(i.kind))return [120,20];
   if(["Columna","Planta"].includes(i.kind))return [42,42];
   return [106,58];
+}
+// Nominal equipment footprints in metres. Existing items retain their original
+// footprint until a planner explicitly resizes that type.
+const equipment = {
+  "Pista de baile":[4,4], "Escenario":[4,2], "Cabina de DJ":[2,1],
+  "Mesa de regalos":[1.8,.8], "Barra":[2.4,.8], "Bufé":[2.4,.9],
+  "Pared":[3,.15], "Puerta":[.9,.2], "Ventana":[1.2,.15], "Columna":[.5,.5],
+  "Escaleras":[1.2,2], "Baños":[2.4,2], "Cocina":[3,3],
+  "Entrada principal":[1.8,.4], "Salida de emergencia":[1.2,.4],
+  "Photo booth":[2,2], "Sala lounge":[3,2], "Planta":[.6,.6]
+};
+export const typeKey = i => i.shape + ":" + i.capacity;
+export function preset(i, overrides = {}) {
+  if(i.kind !== "table") return equipment[i.kind] || size(i).map(n => n/unit);
+  const defaults = {round:[1.5,1.5],rectangle:[2.4,.9],square:[1,1],half:[1.8,.9],cocktail:[.8,.8],honor:[3.6,.9]};
+  return overrides[typeKey(i)] || defaults[i.shape] || defaults.rectangle;
+}
+export function placementError(i, room, items) {
+  if(!fits(i,room)) return "El elemento debe quedar dentro del salón.";
+  const [w,h]=size(i);
+  const overlaps=items.some(other=>{
+    if(i.id===other.id || (i.kind!=="table" && other.kind!=="table")) return false;
+    const [ow,oh]=size(other);
+    const gap=(i.kind==="table"?9:0)+(other.kind==="table"?9:0);
+    return i.x < other.x+ow+gap && i.x+w+gap > other.x &&
+      i.y < other.y+oh+gap && i.y+h+gap > other.y;
+  });
+  return overlaps ? "Deja libre el espacio de la mesa y sus sillas." : "";
 }
 export function defaultRoom(items){
   return {shape:"rectangle",width:Math.ceil(Math.max(800,...items.map(i=>i.x+size(i)[0]+20))/unit),depth:Math.ceil(Math.max(600,...items.map(i=>i.y+size(i)[1]+20))/unit),cutWidth:4,cutDepth:4};
@@ -46,5 +75,7 @@ export function align(items,r){
       result.set(i.id,{...i,x,y});edge=x+size(i)[0]+10;
     }
   }
-  return items.map(i=>result.get(i.id)||i);
+  const aligned=items.map(i=>result.get(i.id)||i);
+  for(const i of result.values()){const error=placementError(i,r,aligned);if(error) throw Error(error);}
+  return aligned;
 }
