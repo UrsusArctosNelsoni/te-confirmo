@@ -30,6 +30,7 @@ function SymbolShape({item,used=0,mini=false}){
 
 export default function SeatingPlan({w,save,onBack}){
   const items=objects(w), all=tables(w), room=w.seatingRoom || defaultRoom(items);
+  const [settings,setSettings]=useState(false);
   const [resize,setResize]=useState(null);
   const [config,setConfig]=useState(null),[cap,setCap]=useState(""),[picked,pick]=useState(""),[selected,select]=useState("");
   const [search,find]=useState(""),[filter,setFilter]=useState("Todos"),[notice,tell]=useState(""),[busy,setBusy]=useState(false);
@@ -77,21 +78,40 @@ export default function SeatingPlan({w,save,onBack}){
   }
   function assign(id,tableId){try{persist(assignParty(w,id,tableId),"Asignación guardada.");pick("");}catch(e){tell(e.message);}}
   function move(i,x,y){x=Math.round(x);y=Math.round(y);const error=placementError({...i,x,y},room);if(error){tell(error+" Se conservó la posición anterior.");return;}persist({...w,floorPlan:[...items.filter(o=>o.id!==i.id),{...i,x,y}]},"Posición guardada.");}
-  function down(e,i){
+  function outsideVenue(p){
+    return p.x<0 || p.y<0 || p.x>W || p.y>H ||
+      (room.shape==="L" && p.x>W-room.cutWidth*unit && p.y<room.cutDepth*unit);
+  }
+  async function removeItem(i){
+    const guests=w.guests.map(g=>g.tableId===i.id?{...g,tableId:null}:g);
+    if(await persist({...w,floorPlan:items.filter(o=>o.id!==i.id),guests},"Elemento retirado.")){
+      select("");setResize(null);
+    }
+  }
+  function resized(d,p){
+    const [a,b]=size(d.i),[sx,sy]=d.corner;
+    const dx=(p.x-d.p.x)*sx,dy=(p.y-d.p.y)*sy;
+    const equal=["round","cocktail","square"].includes(d.i.shape);
+    const limit=n=>Math.max(.1,Math.min(100,Math.round(n/unit*100)/100));
+    const width=limit(a+(equal && Math.abs(dy)>Math.abs(dx)?dy:dx));
+    const depth=equal?width:limit(b+dy);
+    return {...d.i,x:d.i.x+(sx<0?a-width*unit:0),y:d.i.y+(sy<0?b-depth*unit:0),dimensions:[width,depth]};
+  }
+  function down(e,i,corner){
     if(busy||e.button!==0)return;
     e.stopPropagation();svg.current.setPointerCapture(e.pointerId);
-    if(i){const p=point(e.clientX,e.clientY);gesture.current={i,p,sx:e.clientX,sy:e.clientY};select(i.id);}
+    if(i){const p=point(e.clientX,e.clientY);setResize(null);gesture.current={i,p,corner,sx:e.clientX,sy:e.clientY};select(i.id);}
     else gesture.current={pan:true,p:point(e.clientX,e.clientY,svg.current),camera};
   }
   function motion(e){
     const d=gesture.current;if(!d)return;
     if(d.pan){const p=point(e.clientX,e.clientY,svg.current);view({...d.camera,x:d.camera.x+p.x-d.p.x,y:d.camera.y+p.y-d.p.y});}
-    else if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>3 || d.moved){d.moved=true;const p=point(e.clientX,e.clientY);const candidate={...d.i,x:d.i.x+p.x-d.p.x,y:d.i.y+p.y-d.p.y};preview({...candidate,blocked:!!placementError(candidate,room)});}
+    else if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>3 || d.moved){d.moved=true;const p=point(e.clientX,e.clientY);const candidate=d.corner?resized(d,p):{...d.i,x:d.i.x+p.x-d.p.x,y:d.i.y+p.y-d.p.y};preview({...candidate,outside:!d.corner && outsideVenue(p),blocked:!!placementError(candidate,room)});}
   }
   function up(e){
     const d=gesture.current;gesture.current=null;preview(null);
     if(!d?.i)return;
-    if(d.moved){const p=point(e.clientX,e.clientY);move(d.i,d.i.x+p.x-d.p.x,d.i.y+p.y-d.p.y);}
+    if(d.moved){const p=point(e.clientX,e.clientY);if(d.corner){const changed=resized(d,p);saveSize(typeKey(d.i),changed.dimensions,changed);}else if(outsideVenue(p))removeItem(d.i);else move(d.i,d.i.x+p.x-d.p.x,d.i.y+p.y-d.p.y);}
     else if(picked && d.i.kind==="table")assign(picked,d.i.id);
   }
   function applySize(e){
@@ -100,8 +120,10 @@ export default function SeatingPlan({w,save,onBack}){
     const width=Number(fields.get("width"));
     const dimensions=[width,resize.equal?width:Number(fields.get("depth"))];
     if(dimensions.some(n=>!Number.isFinite(n)||n<=0))return;
-    const key=resize.key;
-    const plan=items.map(i=>i.kind==="table" && typeKey(i)===key?{...i,dimensions}:i);
+    saveSize(resize.key,dimensions);
+  }
+  function saveSize(key,dimensions,changed){
+    const plan=items.map(i=>i.kind==="table" && typeKey(i)===key?(changed?.id===i.id?changed:{...i,dimensions}):i);
     for(const i of plan.filter(i=>i.kind==="table" && typeKey(i)===key)){
       const error=placementError(i,room);
       if(error){tell("Mesa "+i.number+": "+error+" Se conservaron las medidas anteriores.");return;}
@@ -122,12 +144,7 @@ export default function SeatingPlan({w,save,onBack}){
   }
   return <section className="floorStudio"><header><button onClick={onBack}>← Volver al evento</button><div><h2>Plano de mesas</h2><small>{room.width} × {room.depth} m · {room.shape==="L"?"Salón en L":"Salón rectangular"}</small></div>
     <div className="floorZoom"><button aria-label="Reducir zoom" onClick={()=>zoom(1/1.25)}><Minus size={16}/></button><output>{Math.round(camera.zoom*100)}%</output><button aria-label="Aumentar zoom" onClick={()=>zoom(1.25)}><Plus size={16}/></button><button aria-label="Encajar plano" onClick={()=>view({zoom:1,x:0,y:0})}><Maximize size={16}/></button></div>
-    <div><button onClick={()=>setConfig(config?null:{...room})}>Medidas del salón</button><button disabled={busy||all.length<2} onClick={()=>{try{persist({...w,floorPlan:align(items,room)},"Mesas alineadas por filas.");}catch(e){tell(e.message);}}}>Autoalinear</button><button disabled={busy||all.length<2} onClick={()=>persist(renumber(w),"Mesas renumeradas.")}>Renumerar</button><button disabled={busy||!items.length} onClick={resetLayout}>Restablecer plano</button></div></header>
-    {resize && <form key={resize.key} className="floorConfig" onSubmit={applySize}><strong>{resize.name} · {resize.capacity} lugares</strong>
-      {(resize.equal?[resize.round?"Diámetro (m)":"Lado (m)"]:["Largo (m)","Fondo (m)"]).map((label,index)=><label key={label}>{label}<input type="number" required min=".1" max="100" step=".01" name={index===0?"width":"depth"} defaultValue={resize.dims[index]}/></label>)}
-      <button disabled={busy}>Aplicar a todas las de este tipo</button><button type="button" onClick={()=>setResize(null)}>Cancelar</button></form>}
-    {config && <form className="floorConfig" onSubmit={changeRoom}><label>Contorno<Choice value={config.shape} onChange={e=>setConfig({...config,shape:e.target.value})}><option value="rectangle">Rectangular</option><option value="L">En L</option></Choice></label>
-      {Object.entries({width:"Ancho (m)",depth:"Fondo (m)",...(config.shape==="L" && {cutWidth:"Ancho del recorte (m)",cutDepth:"Fondo del recorte (m)"})}).map(([key,label])=><label key={key}>{label}<input type="number" required min=".1" max="500" step=".1" value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})}/></label>)}<button disabled={busy}>Aplicar medidas</button></form>}
+    </header>
     <div className="floorColumns"><aside className="floorPalette"><h3>Elementos</h3><p>Arrastra o toca para colocar.</p>
       <details open><summary>Mesas</summary><label>Lugares por mesa<input type="number" placeholder="Según la forma" min="1" max="999" value={cap} onChange={e=>setCap(e.target.value)}/></label>{tableTypes.map(([key,name,n])=>tile(key,"Mesa "+name.toLowerCase(),n))}</details>
       {Object.entries(groups).map(([name,list])=><details key={name}><summary>{name}</summary>{list.map(key=>tile(key,key))}</details>)}</aside>
@@ -137,11 +154,20 @@ export default function SeatingPlan({w,save,onBack}){
       <defs><pattern id="venue-meter-grid" width={unit/4} height={unit/4} patternUnits="userSpaceOnUse"><rect width={unit/4} height={unit/4} fill="#fffefa"/><circle cx="5" cy="5" r=".65" fill="#bacbbd"/></pattern></defs>
       <g ref={world} transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}><polygon points={boundary(room)} fill="url(#venue-meter-grid)" stroke="#879a89" strokeWidth="2"/>
       {(ghost?[...items.filter(i=>i.id!==ghost.id),ghost]:items).map(i=>{const pos=ghost?.id===i.id?ghost:i;return <g key={i.id} role="button" tabIndex="0" aria-label={i.kind==="table"?"Mesa "+i.number:i.kind} data-table={i.kind==="table"?i.id:undefined} className={"floorItem"+(selected===i.id?" chosen":"")+(ghost?.id===i.id && ghost.blocked?" blocked":"")}
-        transform={`translate(${pos.x} ${pos.y})`} onPointerDown={e=>down(e,i)} onKeyDown={e=>{if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={size(i)[0]} height={size(i)[1]} fill="transparent"/><SymbolShape item={i} used={occupied(w,i.id)}/></g>;})}</g></svg>
-      <div className="floorCaption">{item?<><strong>{item.kind==="table"?"Mesa "+item.number:item.kind}</strong>{item.kind==="table" && <button onClick={()=>setResize({key:typeKey(item),name:tableTypes.find(t=>t[0]===item.shape)?.[1]||"Mesa",capacity:item.capacity,equal:["round","square","cocktail"].includes(item.shape),round:item.shape!=="square",dims:size(item).map(n=>Number((n/unit).toFixed(2)))})}>Medidas de este tipo</button>}<button disabled={busy} onClick={()=>{if(item.kind==="table" && occupied(w,item.id)){tell("Reasigna las invitaciones antes de retirar esta mesa.");return;}persist({...w,floorPlan:items.filter(i=>i.id!==item.id)},"Elemento retirado.");select("");}}>Retirar</button></>:"Arrastra el fondo para recorrer el salón. Usa la rueda para acercarte."}</div></div>
-    <aside className="floorGuests"><h3>Invitados</h3><p>{w.guests.filter(g=>g.tableId).length} asignados · {w.guests.filter(g=>!g.tableId).length} sin asignar</p><input placeholder="Buscar invitado" aria-label="Buscar invitado" value={search} onChange={e=>find(e.target.value)}/>
+        transform={`translate(${pos.x} ${pos.y})`} onPointerDown={e=>down(e,i)} onKeyDown={e=>{if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={size(i)[0]} height={size(i)[1]} fill="transparent"/><SymbolShape item={i} used={occupied(w,i.id)}/>
+        {selected===i.id && i.kind==="table" && [[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sy])=>{
+          const [width,height]=size(i);
+          return <g key={sx+","+sy} className="floorHandle" style={{cursor:sx===sy?"nwse-resize":"nesw-resize"}} transform={`translate(${sx<0?0:width} ${sy<0?0:height})`} onPointerDown={e=>down(e,i,[sx,sy])}><rect x="-6" y="-6" width="12" height="12" fill="transparent"/><rect x="-2.8" y="-2.8" width="5.6" height="5.6" rx=".8" fill="white" stroke="#326a50"/></g>;
+        })}</g>;})}</g></svg>
+      <div className="floorCaption">{ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":"Arrastra fuera del salón para retirar un elemento."}</div></div>
+    <aside className="floorGuests"><div className="floorSwitch"><button aria-pressed={!settings} onClick={()=>setSettings(false)}>Invitados</button><button aria-pressed={settings} onClick={()=>setSettings(true)}>Ajustes</button></div>{settings?<div className="floorInspector"><h3>Plano del salón</h3><div><button onClick={()=>setConfig(config?null:{...room})}>Medidas del salón</button><button disabled={busy||all.length<2} onClick={()=>{try{persist({...w,floorPlan:align(items,room)},"Mesas alineadas por filas.");}catch(e){tell(e.message);}}}>Autoalinear</button><button disabled={busy||all.length<2} onClick={()=>persist(renumber(w),"Mesas renumeradas.")}>Renumerar</button><button disabled={busy||!items.length} onClick={resetLayout}>Restablecer plano</button></div>    {config && <form className="floorConfig" onSubmit={changeRoom}><label>Contorno<Choice value={config.shape} onChange={e=>setConfig({...config,shape:e.target.value})}><option value="rectangle">Rectangular</option><option value="L">En L</option></Choice></label>
+      {Object.entries({width:"Ancho (m)",depth:"Fondo (m)",...(config.shape==="L" && {cutWidth:"Ancho del recorte (m)",cutDepth:"Fondo del recorte (m)"})}).map(([key,label])=><label key={key}>{label}<input type="number" required min=".1" max="500" step=".1" value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})}/></label>)}<button disabled={busy}>Aplicar medidas</button></form>}
+<h3>Selección</h3>{item?<><strong>{item.kind==="table"?"Mesa "+item.number:item.kind}</strong>{item.kind==="table" && <button onClick={()=>setResize({key:typeKey(item),name:tableTypes.find(t=>t[0]===item.shape)?.[1]||"Mesa",capacity:item.capacity,equal:["round","square","cocktail"].includes(item.shape),round:item.shape!=="square",dims:size(item).map(n=>Number((n/unit).toFixed(2)))})}>Medidas de este tipo</button>}<button disabled={busy} onClick={()=>removeItem(item)}>Retirar</button></>:<small>Selecciona una mesa o un elemento del plano.</small>}    {resize && <form key={resize.key} className="floorConfig" onSubmit={applySize}><strong>{resize.name} · {resize.capacity} lugares</strong>
+      {(resize.equal?[resize.round?"Diámetro (m)":"Lado (m)"]:["Largo (m)","Fondo (m)"]).map((label,index)=><label key={label}>{label}<input type="number" required min=".1" max="100" step=".01" name={index===0?"width":"depth"} defaultValue={resize.dims[index]}/></label>)}
+      <button disabled={busy}>Aplicar a todas las de este tipo</button><button type="button" onClick={()=>setResize(null)}>Cancelar</button></form>}
+</div>:<><p>{w.guests.filter(g=>g.tableId).length} asignados · {w.guests.filter(g=>!g.tableId).length} sin asignar</p><input placeholder="Buscar invitado" aria-label="Buscar invitado" value={search} onChange={e=>find(e.target.value)}/>
       <Choice value={filter} onChange={e=>setFilter(e.target.value)}>{["Todos","Sin asignar","Asignados"].map(v=><option key={v}>{v}</option>)}</Choice>
       {picked && <button onClick={()=>assign(picked,"")}>Dejar sin mesa</button>}
-      {w.guests.filter(g=>g.name.toLowerCase().includes(search.toLowerCase()) && (filter==="Todos"||(filter==="Asignados")===!!g.tableId)).map(g=><button key={g.id} draggable onDragStart={e=>startDrag(e,{party:g.id})} aria-pressed={picked===g.id} onClick={()=>{pick(picked===g.id?"":g.id);tell("Toca una mesa para asignar esta invitación.");}}><Users size={16}/><span>{g.name}<small>{all.find(i=>i.id===g.tableId)?"Mesa "+all.find(i=>i.id===g.tableId).number:"Sin asignar"} · {partySize(g)} lugares</small></span></button>)}</aside></div>
+      {w.guests.filter(g=>g.name.toLowerCase().includes(search.toLowerCase()) && (filter==="Todos"||(filter==="Asignados")===!!g.tableId)).map(g=><button key={g.id} draggable onDragStart={e=>startDrag(e,{party:g.id})} aria-pressed={picked===g.id} onClick={()=>{pick(picked===g.id?"":g.id);tell("Toca una mesa para asignar esta invitación.");}}><Users size={16}/><span>{g.name}<small>{all.find(i=>i.id===g.tableId)?"Mesa "+all.find(i=>i.id===g.tableId).number:"Sin asignar"} · {partySize(g)} lugares</small></span></button>)}</>}</aside></div>
     <p className="floorNotice" role="status">{notice}</p></section>;
 }
