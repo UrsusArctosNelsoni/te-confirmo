@@ -1,0 +1,132 @@
+import Choice from "./Choice.jsx";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { displayPhone, review, splitName } from "./model.js";
+import { db } from "./store.js";
+import { plan } from "./schedule.js";
+import "./guest-table.css";
+
+const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"]];
+const labels = { queued:"Programada", processing:"En proceso", accepted:"Enviada", sent:"Enviada", delivered:"Entregada", read:"Leída", failed:"Falló", uncertain:"Verificar envío", skipped:"Omitida", demo:"Envío simulado" };
+const blank = { given:"",family:"",phone:"",seats:"1" };
+const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const collator = new Intl.Collator("es-MX", { numeric:true, sensitivity:"base" });
+
+async function campaign(id, payload) {
+  const { data } = await db.auth.getSession();
+  const response = await fetch(payload ? "/api/campaign" : "/api/campaign?id="+encodeURIComponent(id), {
+    method:payload ? "POST" : "GET", headers:{"Content-Type":"application/json", Authorization:"Bearer "+data.session.access_token},
+    ...(payload && { body:JSON.stringify({ id, ...payload }) })
+  });
+  if (!response.ok) throw Error((await response.json().catch(() => ({}))).error || "No se pudo consultar la campaña.");
+  return response.json();
+}
+
+export default function GuestTable({ w, save, cloud, notify, reload, packages, edit }) {
+  const [search, setSearch] = useState(""), [rsvp, setRsvp] = useState(""), [delivery, setDelivery] = useState("");
+  const [sort, setSort] = useState({ key:"", dir:1 }), [draft, setDraft] = useState(null), [error, setError] = useState("");
+  const [ledger, setLedger] = useState(null), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
+  const request = useRef(0);
+  const refresh = useCallback(async () => {
+    if (!cloud) return;
+    const sequence = ++request.current;
+    try {
+      const current = await campaign(w.id);
+      if (sequence === request.current) setLedger(current);
+    } catch (e) { if (sequence === request.current) { setLedger(null); notify(e.message); } }
+  }, [cloud, w.id]);
+  useEffect(() => { refresh(); return () => { ++request.current; }; }, [refresh]);
+  const states = cloud ? ledger?.states : Object.fromEntries((w.demoInvites || []).map(id => [id,"demo"]));
+  const remaining = cloud ? ledger?.remaining : Math.max(0,(w.demoCapacity || 0) - new Set(w.demoInvites || []).size);
+  const reserved = new Set(ledger?.reservedPhones || []);
+  let free = remaining || 0;
+  const targets = w.guests.filter(g => {
+    if (!states || states[g.id] || g.status !== "Pendiente") return false;
+    if (reserved.has(g.phone)) return true;
+    if (free <= 0) return false;
+    free--; reserved.add(g.phone); return true;
+  });
+  const rows = w.guests.map(g => {
+    const parts = g.firstName ? g : splitName(g.name || "");
+    return { ...g, original:g, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
+      family:[parts.firstSurname,parts.secondSurname].filter(Boolean).join(" "),
+      delivery:states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
+  }).filter(g => (!rsvp || rsvp === g.status) && (!delivery || delivery === g.delivery) &&
+    (normalize([g.name,g.phone,displayPhone(g.phone),g.email].join(" ")).includes(normalize(search)) || (/^[+\d\s().-]+$/.test(search) && g.phone.includes(search.replace(/[^\d]/g,"")))));
+  if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
+  async function add() {
+    if (!draft || busy) return;
+    const { g, error:problem } = review([[draft.given,draft.family,draft.phone,draft.seats]],
+      { name:0,surname:1,phone:2,seats:3 },w.guests)[0];
+    if (!draft.given.trim() || problem) { setError(!draft.given.trim() ? "Escribe el nombre del invitado." : problem === "Revisa el teléfono" ? "Escribe 10 dígitos de México o un número internacional con + y código de país." : problem); return; }
+    const parts = splitName(draft.given, draft.family || "—");
+    Object.assign(g,parts,{firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
+    setBusy(true);
+    try { if (await save({...w,guests:[g,...w.guests]})) {
+      setDraft(null); setError(""); setSearch(""); setRsvp(""); setDelivery(""); setSort({key:"",dir:1});
+    } } finally { setBusy(false); }
+  }
+  async function removeGuest(g) {
+    if (busy || !window.confirm("¿Eliminar a " + g.name + " de la lista de invitados?")) return;
+    setBusy(true);
+    try {
+      await save({ ...w, guests:w.guests.filter(guest => guest.id !== g.id) });
+    } finally { setBusy(false); }
+  }
+  function trash(label, action) {
+    return <span className="guestTrashZone"><button type="button" className="guestTrash" aria-label={label}
+      title={label} disabled={busy} onClick={action}><Trash2 size={16} aria-hidden="true"/></button></span>;
+  }
+  async function send() {
+    if (busy || !targets.length) return;
+    setBusy(true);
+    try {
+      if (cloud) {
+        const result = await campaign(w.id,{revision:w.revision,permission:true,guestIds:targets.map(g=>g.id)});
+        await refresh(); notify(result.count ? "Nuevas invitaciones programadas." : "Estas invitaciones ya estaban programadas.");
+      } else {
+        plan({...w,guests:targets});
+        if (!await save({...w,demoInvites:[...new Set([...(w.demoInvites || []),...targets.map(g=>g.id)])]})) return;
+        notify("Envío simulado para "+targets.length+" contactos.");
+      }
+      setConfirm(false);
+    } catch(e) { notify(e.message); } finally { setBusy(false); }
+  }
+  return <div className="guestGrid">
+    <div className="actions"><button onClick={() => { setError(""); setDraft(draft || {...blank}); }}><Plus size={15}/> Nuevo invitado</button>
+      <button disabled={busy || !targets.length} onClick={() => setConfirm(true)}>Enviar pendientes ({targets.length})</button>
+      <small>{remaining == null ? "Consultando saldo…" : remaining+" invitaciones disponibles"}</small>
+      {remaining === 0 && <button onClick={packages}>Ver paquete</button>}
+    </div>
+    {confirm && <div className="actions"><span>{cloud ? "Confirmo que tengo permiso para contactar a" : "Simular el envío a"} {targets.length} destinatarios pendientes.</span>
+      <button disabled={busy || !targets.length} onClick={send}>{cloud ? "Confirmar y programar" : "Simular envío"}</button><button disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button></div>}
+    <div className="guestFilters"><input aria-label="Buscar invitados" placeholder="Buscar nombre, teléfono o correo" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <Choice aria-label="Filtrar por respuesta" value={rsvp} onChange={e=>setRsvp(e.target.value)}><option value="">Todas las respuestas</option>{["Pendiente","Confirmado","Declinado","Revisar"].map(v=><option key={v}>{v}</option>)}</Choice>
+      <Choice aria-label="Filtrar por envío" value={delivery} onChange={e=>setDelivery(e.target.value)}><option value="">Todos los envíos</option>{[...new Set(["Sin enviar",...Object.values(labels),"Sin verificar"])].map(v=><option key={v}>{v}</option>)}</Choice>
+      <button onClick={async()=>{await reload(); await refresh();}}>Actualizar</button></div>
+    <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
+      <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button></th>)}<th>Acciones</th></tr></thead>
+    <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
+      {["given","family","phone"].map((key,i) => <td key={key}>
+        <input className="guestCellEditor" aria-label={columns[i][1]}
+          placeholder={key === "phone" ? "+52 55 1234 5678" : columns[i][1]} autoFocus={i===0}
+          required={key!=="family"} type={key==="phone" ? "tel":"text"}
+          value={draft[key]} onChange={e=>{setError("");setDraft({...draft,[key]:e.target.value});}}
+          onBlur={key==="phone" ? () => setDraft(current=>current && ({...current,phone:displayPhone(current.phone)})) : undefined}/>
+      </td>)}
+      <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
+        onChange={e=>setDraft({...draft,seats:e.target.value})}>
+        {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</Choice></td>
+      <td>Sin enviar</td><td>Pendiente</td><td>0</td>
+      <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
+        {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
+    </tr>{error && <tr className="guestDraft"><td colSpan={8}><strong role="alert">{error}</strong></td></tr>}</>}
+    {rows.map(g=><tr key={g.id}>{columns.map(([key])=><td key={key} className={key==="phone"?"guestPhone":undefined}>
+      {key==="status" ? <span className={"state "+g.status}>{g.status}</span>
+        : key==="given" ? <button type="button" className="guestName" aria-label={"Revisar a "+g.name} onClick={()=>edit(g.original)}>{g.given}</button>
+        : key==="phone" ? displayPhone(g.phone) : g[key] || (g[key]===0 ? 0:"—")}
+      </td>)}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
+    </tr>)}</tbody></table></div>
+    {!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}
+  </div>;
+}

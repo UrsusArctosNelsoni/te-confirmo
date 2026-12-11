@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -22,10 +23,12 @@ import {
 } from "lucide-react";
 import {
   templates,
+  weddingAttachment,
   customIndex,
   uid,
   capacity,
   dateLabel,
+  displayPhone,
   invite,
   fields,
   mapping,
@@ -36,18 +39,32 @@ import {
 } from "./model";
 import { matrix, fromSheets } from "./import";
 import { db, loadCloud, saveCloud } from "./store";
+import AttachmentPreview from "./AttachmentPreview.jsx";
+import PlannerSidebar from "./PlannerSidebar.jsx";
+import PlannerDashboard from "./PlannerDashboard.jsx";
+import {eventTypes, mexicoDate, dayOffset} from "./portfolio.js";
+import { flowSettings } from "./flow.js";
+import FlowBuilder from "./FlowBuilder.jsx";
+import GuestTable from "./GuestTable.jsx";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
 import Profile from "./Profile.jsx";
 import { plan } from "./schedule.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
+import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
+import BannerPhoto from "./BannerPhoto.jsx";
+import EventLocation from "./EventLocation.jsx";
+import EventSetup from "./EventSetup.jsx";
+import AccountEntry from "./AccountEntry.jsx";
+import MarketingV2 from "./MarketingV2.jsx";
 const money = (n) =>
   new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency: "MXN",
     maximumFractionDigits: 0,
   }).format(n);
-const previewKey = "te-confirmo.preview.v1";
+const previewKey = legacyPage ? "te-confirmo.preview.v1" : "te-confirmo.local-account.v1";
+const workspaceKey = chosen => chosen === "planner" ? previewKey : previewKey + ".individual";
 function download(name, rows) {
   const url = URL.createObjectURL(
     new Blob([csvFile(rows)], { type: "text/csv;charset=utf-8" }),
@@ -201,8 +218,6 @@ function Dialog({ title, close, children }) {
   );
 }
 function Importer({ w, save, close }) {
-  const [corrections, setCorrections] = useState({}),
-    [page, setPage] = useState(0);
   const [rows, R] = useState(null),
     [map, M] = useState({}),
     [url, U] = useState(""),
@@ -214,8 +229,7 @@ function Importer({ w, save, close }) {
     try {
       const r = await fn();
       R(r);
-      setCorrections({});
-      setPage(0);
+
       M(mapping(r[0]));
     } catch (e) {
       E(e.message);
@@ -224,8 +238,8 @@ function Importer({ w, save, close }) {
     }
   }
   const data = React.useMemo(
-    () => (rows ? review(rows.slice(1), map, w.guests, corrections) : []),
-    [rows, map, w.guests, corrections],
+    () => (rows ? review(rows.slice(1), map, w.guests) : []),
+    [rows, map, w.guests],
   );
   const valid = data.filter((x) => !x.error);
   return (
@@ -310,12 +324,11 @@ function Importer({ w, save, close }) {
             {Object.entries(fields).map(([k, label]) => (
               <label key={k}>
                 {label}
-                <select
+                <Choice
                   value={map[k]}
                   onChange={(e) => {
                     M({ ...map, [k]: Number(e.target.value) });
-                    setCorrections({});
-                    setPage(0);
+
                   }}
                 >
                   <option value={-1}>
@@ -326,68 +339,11 @@ function Importer({ w, save, close }) {
                       {v || "Columna " + (i + 1)}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </label>
             ))}
           </div>
-          <h3>
-            {valid.length} listas · {data.length - valid.length} por revisar
-          </h3>
-          <p>
-            Revisa la separación sugerida. Abre un nombre para corregirlo antes
-            de importar.
-          </p>
-          <div className="scroll">
-            {data.slice(page * 20, (page + 1) * 20).map((x) => (
-              <details key={x.line}>
-                <summary>
-                  {x.g.originalName || "Sin nombre"} ·{" "}
-                  {x.error || x.g.seats + " lugar(es)"}
-                </summary>
-                <small>
-                  Original: {x.g.originalName} · {x.g.phone} · {x.g.email}
-                </small>
-                <div className="formGrid">
-                  {Object.entries({
-                    firstName: "Primer nombre",
-                    additionalNames: "Otros nombres",
-                    firstSurname: "Primer apellido",
-                    secondSurname: "Segundo apellido",
-                  }).map(([key, label]) => (
-                    <label key={key}>
-                      {label}
-                      <input
-                        value={x.g[key]}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          setCorrections((old) => ({
-                            ...old,
-                            [x.line - 2]: { ...old[x.line - 2], [key]: value },
-                          }));
-                        }}
-                      />
-                    </label>
-                  ))}
-                </div>
-              </details>
-            ))}
-          </div>
-          {data.length > 20 && (
-            <div className="actions">
-              <button disabled={page === 0} onClick={() => setPage(page - 1)}>
-                Anterior
-              </button>
-              <span>
-                {page + 1} / {Math.ceil(data.length / 20)}
-              </span>
-              <button
-                disabled={(page + 1) * 20 >= data.length}
-                onClick={() => setPage(page + 1)}
-              >
-                Siguiente
-              </button>
-            </div>
-          )}
+          {valid.length < data.length && <p role="status">{data.length - valid.length} filas omitidas · {Array.from(new Set(data.filter(row => row.error).map(row => row.error))).join(", ")}</p>}
           <button className="plain" onClick={() => R(null)}>
             Elegir otro archivo
           </button>
@@ -423,14 +379,24 @@ function WeddingForm({ w, save, close, user }) {
     if (!file) return;
     if (
       !["application/pdf", "image/png", "image/jpeg"].includes(file.type) ||
-      file.size > 8e6
+      file.size > (user ? 8e6 : 1e6)
     ) {
-      setFileError("Elige PDF, JPG o PNG de hasta 8 MB.");
+      setFileError(`Elige PDF, JPG o PNG de hasta ${user ? 8 : 1} MB.`);
       return;
     }
     setUploading(true);
     setFileError("");
     try {
+      if (!user) {
+        const url = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        D(old => ({ ...old, attachment: url, attachmentName: file.name }));
+        return;
+      }
       const path =
         user.id +
         "/" +
@@ -446,7 +412,7 @@ function WeddingForm({ w, save, close, user }) {
       if (upload.error) throw upload.error;
       const signed = await bucket.createSignedUrl(path, 365 * 24 * 3600);
       if (signed.error) throw signed.error;
-      D((old) => ({ ...old, attachment: signed.data.signedUrl }));
+      D((old) => ({ ...old, attachment: signed.data.signedUrl, attachmentName: file.name }));
     } catch {
       setFileError(
         "No pudimos subir el archivo. Vuelve a intentarlo o pega un enlace.",
@@ -461,14 +427,14 @@ function WeddingForm({ w, save, close, user }) {
       <input
         type={type}
         required={required}
-        value={d[k] || ""}
-        onChange={(e) => D({ ...d, [k]: e.target.value })}
+        value={k === "attachment" && d[k]?.startsWith("data:") ? "" : d[k] || ""}
+        onChange={(e) => D({ ...d, [k]: e.target.value, ...(k === "attachment" && { attachmentName: "" }) })}
       />
     </label>
   );
   return (
     <Dialog
-      title={w.couple ? "Datos de la boda" : "Crear una boda"}
+      title={w.couple ? "Datos del evento" : "Crear evento"}
       close={close}
     >
       <form
@@ -477,9 +443,10 @@ function WeddingForm({ w, save, close, user }) {
           if (await save(d)) close();
         }}
       >
-        {fld("couple", "Nombres de la pareja", "text", true)}
+        <label>Tipo de evento<Choice value={d.eventType || "Boda"} onChange={e=>D({...d,eventType:e.target.value})}>{eventTypes.map(t=><option key={t}>{t}</option>)}</Choice></label>
+        {fld("couple", (d.eventType || "Boda")==="Boda" ? "Nombres de la pareja" : "Nombre del evento", "text", true)}
         <div className="formGrid">
-          {fld("date", "Fecha de la boda", "date", true)}
+          {fld("date", "Fecha del evento", "date", true)}
           <label>
             Fecha límite de RSVP
             <input
@@ -491,10 +458,8 @@ function WeddingForm({ w, save, close, user }) {
             />
           </label>
         </div>
-        {fld("venue", "Lugar de celebración")}
-        {fld("link", "Sitio de la boda o enlace al mapa", "url")}
-        {fld("attachment", "Enlace a invitación PDF o imagen", "url")}
-        {user && (
+        <EventLocation value={d} change={D}/>
+        {(
           <label>
             Subir PDF o imagen
             <input
@@ -503,12 +468,13 @@ function WeddingForm({ w, save, close, user }) {
               disabled={uploading}
               onChange={(e) => attach(e.target.files?.[0])}
             />
-            <small>El enlace de descarga para los invitados dura un año.</small>
+            <small>{user ? "El enlace de descarga para los invitados dura un año." : "Archivo de prueba de hasta 1 MB."}</small>
           </label>
         )}
+        <AttachmentPreview media={weddingAttachment(d)} />
         {fileError && <p role="alert">{fileError}</p>}
         <button className="primary" disabled={uploading}>
-          {uploading ? "Subiendo archivo…" : "Guardar boda"}
+          {uploading ? "Subiendo archivo…" : "Guardar evento"}
         </button>
       </form>
     </Dialog>
@@ -525,13 +491,13 @@ function GuestForm({ g, save, close }) {
         }}
       >
         <p>
-          {g.phone} · {g.seats} lugares reservados
+          {displayPhone(g.phone)} · {g.seats} lugares reservados
         </p>
         {g.email && <p>{g.email}</p>}
         {g.lastReply && <blockquote>“{g.lastReply}”</blockquote>}
         <label>
           Respuesta
-          <select
+          <Choice
             aria-label="Respuesta"
             value={v.status}
             onChange={(e) =>
@@ -545,7 +511,7 @@ function GuestForm({ g, save, close }) {
             {["Pendiente", "Confirmado", "Declinado", "Revisar"].map((s) => (
               <option key={s}>{s}</option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>
           Lugares confirmados
@@ -618,7 +584,7 @@ function Messages({ w, save, cloud, notify }) {
         if (!(w.demoCapacity >= w.guests.length)) throw Error("Revisa el paquete de prueba primero.");
         const jobs = plan(w);
         if (!jobs.length) throw Error("No hay invitaciones elegibles.");
-        if (await save({ ...w, demoScheduled: jobs.length }))
+        if (await save({ ...w, demoScheduled: jobs.length, demoInvites: [...new Set([...(w.demoInvites || []), ...jobs.filter(j => j.kind === "invite").map(j => j.guest)])] }))
           notify("Programación de prueba: " + jobs.length + " mensajes. No se realizan envíos.");
       } catch (e) { notify(e.message); }
       return;
@@ -653,21 +619,21 @@ function Messages({ w, save, cloud, notify }) {
         <h2>Preparar mensajes</h2>
         <label>
           Plantilla de invitación
-          <select value={design} onChange={(e) => D(+e.target.value)}>
+          <Choice value={design} onChange={(e) => D(+e.target.value)}>
             {templates.map(([s], i) => (
               <option key={s} value={i} disabled={i === customIndex && !w.customMessages?.invite}>
                 {s}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>
           Seguimientos antes del cierre
-          <select value={rounds} onChange={(e) => R(+e.target.value)}>
+          <Choice value={rounds} onChange={(e) => R(+e.target.value)}>
             {[0, 1, 2, 3].map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label className="check">
           <input
@@ -677,14 +643,18 @@ function Messages({ w, save, cloud, notify }) {
           />{" "}
           Enviar recordatorio con indicaciones a confirmados
         </label>
-        <button onClick={() => save({ ...w, design, rounds, directions })}>
+        <button onClick={() => {
+          const next={...w,design,rounds,directions}, flow=flowSettings(next);
+          if(flow.rounds!==rounds || flow.directions!==directions) return notify("Revisa el límite de mensajes y los datos de ubicación en Flujo de mensajes.");
+          return save(next);
+        }}>
           Guardar configuración
         </button>
         <hr />
         <small>
           {cloud
             ? "Los envíos usan la última configuración guardada."
-            : "Demo local · Los cobros y envíos se simulan en este dispositivo."}
+            : "Los cobros y envíos de este espacio se simulan en este dispositivo."}
         </small>
             <button disabled={busy || !g} onClick={pay}>
               Revisar paquete de {capacity(w.guests.length)} invitaciones
@@ -716,7 +686,7 @@ function Messages({ w, save, cloud, notify }) {
       <div className="panel">
         <label>
           Vista previa para
-          <select
+          <Choice
             aria-label="Vista previa para"
             value={g?.id || ""}
             onChange={(e) => P(e.target.value)}
@@ -727,12 +697,12 @@ function Messages({ w, save, cloud, notify }) {
                 {x.name}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>Etapa del mensaje
-          <select value={stage} onChange={(e) => setStage(e.target.value)}>
+          <Choice value={stage} onChange={(e) => setStage(e.target.value)}>
             {Object.entries(stages).map(([key, item]) => <option value={key} key={key}>{item.label}</option>)}
-          </select>
+          </Choice>
         </label>
         {stage === "invite" ? <>
           <small>{cloud ? "Simula una respuesta sin modificar la lista real." : "Responde como invitado para actualizar la lista de esta demo."}</small>
@@ -741,18 +711,22 @@ function Messages({ w, save, cloud, notify }) {
               guests: w.guests.map((guest) => guest.id === g.id ? { ...guest, confirmed,
                 status: confirmed ? "Confirmado" : "Declinado", awaitingCount: false } : guest),
             }) : undefined}/>
-        </> : g ? <div className="chat"><div className="chathead"><Flower2/> Te Confirmo <small>Vista previa</small></div>
+        </> : g ? <ChatPreviewFrame>
           <div className="bubble">{stageMessage(w, { ...g, confirmed: g.confirmed || g.seats }, stage).body}</div>
-          <small>{stages[stage].audience}</small></div> : <p>Importa un contacto para ver el mensaje.</p>}
+          <small>{stages[stage].audience}</small></ChatPreviewFrame> : <p>Importa un contacto para ver el mensaje.</p>}
 
       </div>
     </div>
   );
 }
+const HomePage = legacyPage ? Landing : MarketingV2;
+
 function App() {
   const [session, S] = useState(null),
     [screen, A] = useState("home"),
     [role, setRole] = useState(""),
+    [overview, setOverview] = useState(true),
+    [portfolioFilter,setPortfolioFilter] = useState("Todos"),
     [editingProfile, editProfile] = useState(false),
     [list, L] = useState([]),
     [id, I] = useState(""),
@@ -774,7 +748,7 @@ function App() {
     return () => clearTimeout(t);
   }, [msg]);
   useEffect(() => {
-    if (!db) return;
+    if (!db || !legacyPage) return;
     const { data } = db.auth.onAuthStateChange((event, nextSession) => {
       S(nextSession);
       if (event === "SIGNED_OUT") { A("home"); L([]); D(""); setRole(""); editProfile(false); }
@@ -796,12 +770,38 @@ function App() {
       active = false;
     };
   }, [session?.user.id]);
+  function openLocalWorkspace(chosen) {
+    const stored = JSON.parse(localStorage.getItem(workspaceKey(chosen)) || "[]");
+    const events = Array.isArray(stored) ? stored : [];
+    setRole(chosen); L(events); I(events[0]?.id || ""); setOverview(true); setPortfolioFilter("Todos");
+    editProfile(false); T("Invitados"); A("local");
+    D(chosen === "individual" && !events.length ? "new" : "");
+  }
+  useEffect(() => {
+    if (legacyPage) return;
+    function route() {
+      D(""); N("");
+      const path=window.location.hash;
+      if (path === "#/registro" || path === "#/ingresar") { A(path === "#/registro" ? "signup" : "login"); return; }
+      if (path === "#/perfil") { A("local"); L([]); I(""); setRole(""); editProfile(true); return; }
+      if (path === "#/espacio") {
+        try {
+          const chosen=sessionStorage.getItem(previewKey+".session");
+          if (chosen === "planner" || chosen === "individual") { openLocalWorkspace(chosen); return; }
+        } catch { notify("No se pudo abrir el espacio guardado en este navegador."); }
+        window.location.replace("#/ingresar"); return;
+      }
+      A("home"); editProfile(false);
+    }
+    route(); window.addEventListener("hashchange",route);
+    return ()=>window.removeEventListener("hashchange",route);
+  },[]);
   function openCloud(ls, user) {
     const stored = user.user_metadata?.teConfirmoRole;
     const chosen = stored === "planner" || (stored === "individual" && ls.length <= 1) ? stored : "";
-    L(ls); I(ls[0]?.id || ""); setRole(chosen); A("cloud");
+    L(ls); I(ls[0]?.id || ""); setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); A("cloud");
     editProfile(!chosen);
-    D(chosen && !ls.length ? "new" : ""); T("Invitados"); Q(""); F("Todos");
+    D(chosen === "individual" && !ls.length ? "new" : ""); T("Invitados"); Q(""); F("Todos");
   }
   function openDemoRole(chosen) {
     const key = chosen === "planner" ? previewKey : previewKey + ".individual";
@@ -813,9 +813,20 @@ function App() {
           deadline: "2027-09-11", venue: "Valle de Bravo" });
       }
     }
+    if (chosen === "planner" && !localStorage.getItem(key+".eventExamples") && ls.some(e=>e.couple==="María & Andrés")) {
+      const today=mexicoDate();
+      const examples=[
+        ["XV años","Los quince de Valentina","Salón Magnolia",5],
+        ["Conferencia","Encuentro de diseño","Centro de convenciones",28],
+        ["Cena","Cena de aniversario","Casa Oliva",-8]
+      ].map(([eventType,couple,venue,days])=>({...sample(),eventType,couple,venue,date:dayOffset(today,days),deadline:dayOffset(today,days-3)}));
+      ls=[...ls,...examples];
+      localStorage.setItem(key, JSON.stringify(ls));
+      localStorage.setItem(key+".eventExamples","1");
+    }
     localStorage.setItem(key, JSON.stringify(ls));
     localStorage.setItem(previewKey + ".role", chosen);
-    setRole(chosen); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
+    setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
   }
   function demo() {
     try {
@@ -827,11 +838,17 @@ function App() {
   }
   async function chooseProfile(chosen) {
     try {
+      if (screen === "local") {
+        sessionStorage.setItem(previewKey+".session",chosen);
+        if (window.location.hash === "#/espacio") openLocalWorkspace(chosen);
+        else window.location.hash="/espacio";
+        return;
+      }
       if (screen === "demo") { openDemoRole(chosen); return; }
       if (chosen === "individual" && list.length > 1) throw Error("Esta cuenta administra varias bodas.");
       const { error } = await db.auth.updateUser({ data: { teConfirmoRole: chosen } });
       if (error) throw error;
-      setRole(chosen); editProfile(false); D(list.length ? "" : "new");
+      setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); editProfile(false); D(chosen === "individual" && !list.length ? "new" : "");
     } catch (e) { notify(e.message); }
   }
   async function save(next) {
@@ -844,7 +861,7 @@ function App() {
       const ls = list.some((x) => x.id === v.id)
         ? list.map((x) => (x.id === v.id ? v : x))
         : [v, ...list];
-      if (screen === "demo")
+      if (screen === "demo" || screen === "local")
         localStorage.setItem(role === "planner" ? previewKey : previewKey + ".individual", JSON.stringify(ls));
       L(ls);
       I(v.id);
@@ -869,21 +886,17 @@ function App() {
       notify(e.message);
     }
   }
+  const creatingIndividual = !legacyPage && role === "individual" && dialog === "new";
   const close = () => D("");
   const confirmed = w?.guests.reduce((n, g) => n + g.confirmed, 0) || 0,
     seats = w?.guests.reduce((n, g) => n + g.seats, 0) || 0;
-  const filtered =
-    w?.guests.filter(
-      (g) =>
-        (filter === "Todos" || filter === g.status) &&
-        (g.name + " " + g.phone).toLowerCase().includes(search.toLowerCase()),
-    ) || [];
   return (
     <>
       {screen === "home" ? (
-        <Landing
-          enter={demo}
+        <HomePage
+          enter={legacyPage ? demo : ()=>{window.location.hash="/registro";}}
           account={async () => {
+            if (!legacyPage) { window.location.hash="/ingresar"; return; }
             if (session) {
               try {
                 const ls = await loadCloud();
@@ -894,20 +907,21 @@ function App() {
             } else D("account");
           }}
         />
-      ) : (
+      ) : screen === "signup" || screen === "login" ? <AccountEntry mode={screen}/> : (
         <>
           <header>
-            <button className="brandBtn" onClick={() => A("home")}>
+            <button className="brandBtn" onClick={() => legacyPage ? A("home") : window.location.hash="inicio"}>
               <Logo />
             </button>
             <nav className="workspaceNav">
-              {role && !editingProfile && <button onClick={() => editProfile(true)}>Mi perfil</button>}
+              {role && role !== "planner" && !editingProfile && <button onClick={() => editProfile(true)}>Mi perfil</button>}
               <span className="pill">
-                {screen === "cloud" ? "Mi cuenta" : "Demo local"}
+                {screen === "cloud" ? "Mi cuenta" : screen === "local" ? "Mi espacio" : "Demo local"}
               </span>
               <button
                 onClick={async () => {
                   if (screen === "cloud") await db.auth.signOut();
+                  if (screen === "local") { sessionStorage.removeItem(previewKey+".session");window.location.hash="inicio"; }
                   L([]);
                   A("home");
                 }}
@@ -917,44 +931,32 @@ function App() {
             </nav>
           </header>
           {editingProfile ? <Profile current={role} multiple={screen === "cloud" && list.length > 1}
-            submit={chooseProfile} cancel={() => editProfile(false)} /> : <main className="desk">
-            {role === "planner" ? <div className="deskbar">
-              <label>
-                Mis bodas{" "}
-                <select
-                  aria-label="Seleccionar boda"
-                  value={w?.id || ""}
-                  onChange={(e) => {
-                    I(e.target.value);
-                    Q("");
-                    F("Todos");
-                  }}
-                >
-                  {list.map((x) => (
-                    <option value={x.id} key={x.id}>
-                      {x.couple}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button onClick={() => D("new")}>
-                <Plus size={16} /> Nueva boda
-              </button>
-            </div> : <div className="deskbar"><strong>Mi boda</strong></div>}
+            submit={chooseProfile} cancel={() => editProfile(false)} /> : creatingIndividual ? <EventSetup save={save}
+              back={()=>{D("");window.location.hash="/perfil";}}
+              finish={importNow=>{T("Invitados");D(importNow ? "import" : "");}}/> : <div className={role === "planner" ? "plannerShell" : undefined}>
+            {role === "planner" && <PlannerSidebar events={list} event={w} overview={overview} filter={portfolioFilter} tab={tab}
+              showPortfolio={value=>{setPortfolioFilter(value);setOverview(true);}}
+              showTab={value=>{T(value);setOverview(false);}} chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
+              create={()=>D("new")} settings={()=>D("details")} profile={()=>editProfile(true)}/>}
+            <main className="desk">
+            {role === "planner" && overview ? <PlannerDashboard filter={portfolioFilter} setFilter={setPortfolioFilter} events={list} create={()=>D("new")} refresh={reload}
+              open={eventId=>{I(eventId);T("Invitados");setOverview(false);}}/> : <>
+            {role !== "planner" && <div className="deskbar"><strong>Mi evento</strong></div>}
             {w ? (
               <>
-                <div className="banner">
+                <div className="banner" style={w.bannerPhoto ? {"--event-cover": `url("${w.bannerPhoto}")`} : undefined}>
+                  <BannerPhoto key={w.id} notify={notify} savePhoto={photo=>save({...w,bannerPhoto:photo})}/>
                   <div className="eyebrow">
-                    <i /> Panel de la boda
+                    <i /> {w.eventType || "Boda"}
                   </div>
                   <h1>{w.couple}</h1>
                   <p>
                     <CalendarDays size={16} />
                     {dateLabel(w.date)} <MapPin size={16} />
-                    {w.venue || "Lugar por definir"}
+                    {w.city || w.venue || "Ciudad por definir"}
                   </p>
                   <button onClick={() => D("details")}>
-                    Editar boda <ArrowUpRight size={15} />
+                    Editar evento <ArrowUpRight size={15} />
                   </button>
                 </div>
                 <div className="stats">
@@ -988,8 +990,8 @@ function App() {
                     </div>
                   ))}
                 </div>
-                <div className="tabs">
-                  {["Invitados", "Plantillas", "Mensajes"].map((x) => (
+                {role !== "planner" && <div className="tabs">
+                  {["Invitados", "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
                       key={x}
@@ -998,8 +1000,8 @@ function App() {
                       {x}
                     </button>
                   ))}
-                </div>
-                {tab === "Plantillas" ? (
+                </div>}
+                {tab === "Flujo de mensajes" ? <FlowBuilder key={w.id} w={w} save={save}/> : tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
                     w={w}
@@ -1061,92 +1063,16 @@ function App() {
                         </button>
                       </div>
                     </div>
-                    <div className="tools">
-                      <label>
-                        <Search size={17} />
-                        <input
-                          aria-label="Buscar invitados"
-                          placeholder="Buscar nombre o teléfono"
-                          value={search}
-                          onChange={(e) => Q(e.target.value)}
-                        />
-                      </label>
-                      <select
-                        aria-label="Filtrar por respuesta"
-                        value={filter}
-                        onChange={(e) => F(e.target.value)}
-                      >
-                        {[
-                          "Todos",
-                          "Pendiente",
-                          "Confirmado",
-                          "Declinado",
-                          "Revisar",
-                        ].map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
-                      </select>
-                      <button onClick={reload}>Actualizar</button>
-                    </div>
-                    <div className="tableWrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            {[
-                              "Invitado",
-                              "Lugares",
-                              "Respuesta",
-                              "Confirmados",
-                              "",
-                            ].map((x, i) => (
-                              <th key={i}>{x}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filtered.map((g) => (
-                            <tr key={g.id}>
-                              <td>
-                                <strong>{g.name}</strong>
-                                <small>{g.phone}</small>
-                              </td>
-                              <td>{g.seats}</td>
-                              <td>
-                                <span className={"state " + g.status}>
-                                  {g.status}
-                                </span>
-                              </td>
-                              <td>{g.confirmed}</td>
-                              <td>
-                                <button
-                                  aria-label={"Revisar a " + g.name}
-                                  onClick={() => {
-                                    G(g);
-                                    D("guest");
-                                  }}
-                                >
-                                  <ArrowUpRight size={16} />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    {!filtered.length && (
-                      <p>
-                        {w.guests.length
-                          ? "No hay coincidencias."
-                          : "Importa tu lista para comenzar."}
-                      </p>
-                    )}
+                    <GuestTable key={w.id} w={w} save={save} cloud={screen === "cloud"} notify={notify}
+                      reload={reload} packages={() => T("Mensajes")} edit={g => { G(g); D("guest"); }} />
+
                   </div>
                 )}
               </>
             ) : (
-              <button onClick={() => D("new")}>Crear mi primera boda</button>
+              <button onClick={() => D("new")}>Crear mi primer evento</button>
             )}
-          </main>}
+          </>}</main></div>}
         </>
       )}
       {dialog === "account" && (
@@ -1186,7 +1112,7 @@ function App() {
           )}
         </Dialog>
       )}
-      {["new", "details"].includes(dialog) && (
+      {!creatingIndividual && ["new", "details"].includes(dialog) && (
         <WeddingForm
           user={screen === "cloud" ? session?.user : null}
           w={dialog === "new" ? fresh() : w}

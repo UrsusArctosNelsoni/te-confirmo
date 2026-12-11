@@ -1,3 +1,4 @@
+import {flowSettings} from "../src/flow.js";
 import { stageMessage } from "../src/journey.js";
 import { admin, enabled, checked, payload } from "../server/common.js";
 export default async function handler(req, res) {
@@ -30,6 +31,8 @@ export default async function handler(req, res) {
             .eq("phone", j.phone)
             .maybeSingle(),
         );
+        const flow=flowSettings(w);
+        if ((j.kind==="receipt" && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
         const countPrompt = j.kind.startsWith("count:");
         const end = new Date(
           (j.kind === "directions" ? w.date : w.deadline) + "T23:59:59-06:00",
@@ -88,7 +91,7 @@ export default async function handler(req, res) {
               type: "text",
               text: {
                 body:
-                  "¡Gracias! ¿Cuántos lugares confirmas para la boda de " +
+                  (w.eventType && w.eventType !== "Boda" ? "¡Gracias! ¿Cuántos lugares confirmas para " : "¡Gracias! ¿Cuántos lugares confirmas para la boda de ") +
                   w.couple +
                   "? Responde con un número del 1 al " +
                   g.seats +
@@ -105,6 +108,7 @@ export default async function handler(req, res) {
                 },
               }
             : payload(w, g, j.kind);
+        if (!checked(await db.rpc("reserve_flow_send",{job_id:j.id}))) return await finish("skipped","Interaction limit reached");
         attempted = true;
         const r = await fetch(
           "https://graph.facebook.com/" +
@@ -123,8 +127,7 @@ export default async function handler(req, res) {
           },
         );
         const v = await r.json();
-        if (!r.ok)
-          return await finish("failed", "Meta " + (v.error?.code || r.status));
+        if (!r.ok) return checked(await db.from("jobs").update({state:"failed", detail:"Meta " + (v.error?.code || r.status), budget_reserved:false}).eq("id",j.id));
         if (!v.messages?.[0]?.id) throw Error();
         await finish("accepted", null, v.messages[0].id);
       } catch {

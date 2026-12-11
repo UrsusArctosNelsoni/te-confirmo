@@ -1,0 +1,24 @@
+.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestFilters{display:flex;gap:.5rem;flex-wrap:wrap}.guestFilters input{flex:2 1 14rem}.guestFilters select{width:auto;flex:1 1 10rem}.guestGrid .tableWrap{overflow:auto}.guestGrid table{min-width:760px}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
+
+.guestDraft > td {background:#f1f2ee}
+.guestGrid .guestCellEditor,.guestGrid .guestSeatPicker {display:block;width:100%;min-width:0;background:transparent;border:0;border-radius:0;box-shadow:none;color:inherit;padding:.35rem 0;font:inherit}
+.guestGrid .guestCellEditor {width:9ch;min-width:100%}
+.guestGrid .guestDraft td:nth-child(3) {min-width:16ch}
+.guestGrid .guestSeatPicker {width:5ch;cursor:pointer}
+.guestGrid .guestCellEditor:focus-visible,.guestGrid .guestSeatPicker:focus-visible {outline:0;box-shadow:0 1.5px 0 #496456}
+.guestCellEditor::placeholder {color:#69766e}
+.guestPhone {white-space:nowrap;font-variant-numeric:tabular-nums}
+.guestRowActions {display:flex;align-items:center;justify-content:flex-end;gap:.4rem}
+.guestGrid .guestSave {padding:.35rem .65rem}
+.guestTrashZone {display:inline-grid;place-items:center;min-width:36px;min-height:40px}
+.guestGrid .guestTrash,.guestGrid .guestName {background:transparent;border:0}
+.guestGrid .guestTrash {padding:.5rem;color:#865345}
+.guestGrid .guestName {padding:0;text-align:left;justify-content:flex-start}
+.guestName:hover {text-decoration:underline}
+@media (hover:hover) and (pointer:fine) {
+  .guestTrash {opacity:0;pointer-events:none}
+  .guestTrashZone:hover .guestTrash,.guestTrashZone:focus-within .guestTrash {opacity:1;pointer-events:auto}
+}
+@media (any-pointer:coarse) {
+  .guestGrid .guestTrash {opacity:1;pointer-events:auto;min-width:44px;min-height:44px}
+}

@@ -1,7 +1,9 @@
+import "./template-choices.css";
+import AttachmentPreview from "./AttachmentPreview.jsx";
+import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
 import React, { useState } from "react";
 import {
   Check,
-  FileText,
   Flower2,
   Search,
   Image as Picture,
@@ -45,51 +47,11 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
     } finally { setBusy(false); }
   }
   return (
-    <div className="chat">
-      <div className="chathead">
-        <Flower2 /> Te Confirmo <small>Vista previa</small>
-      </div>
+    <ChatPreviewFrame scrollKey={answer && answer + (confirmed ?? "")}>
       {g ? (
         <>
           <div className="bubble">
-            {media.kind === "image" && media.url && (
-              <img
-                className="inviteImage"
-                src={media.url}
-                alt="Imagen de la invitación"
-              />
-            )}
-            {media.kind === "document" && media.url && (
-              <div className="documentCard">
-                {media.url === samplePdfUrl() && (
-                  <img
-                    src="/samples/invitacion-portada.png"
-                    alt="Portada de la invitación de María y Andrés"
-                  />
-                )}
-                <div className="filePreview">
-                  <FileText />
-                  <strong>{media.name || "Invitación.pdf"}</strong>
-                  {(/^(https:\/\/|data:application\/pdf;base64,)/i.test(
-                    media.url,
-                  ) ||
-                    media.url === samplePdfUrl()) && (
-                    <a
-                      href={media.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      download={
-                        media.url.startsWith("data:")
-                          ? media.name || "Invitación.pdf"
-                          : undefined
-                      }
-                    >
-                      Ver PDF
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
+            <AttachmentPreview media={media} />
             {invite(w, g)}
             <p>{details(w)}</p>
             <strong>{question}</strong>
@@ -113,6 +75,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
               ))}
             </div>
           </div>
+          {answer && !legacyPage && <p className="tcAnswer">{answer}{confirmed > 0 && g.seats > 1 ? " · " + confirmed + " de " + g.seats : ""}</p>}
           {answer && (
             <div role="status" className="replyTrial">
               {confirmed === 0 ? "Asistencia declinada."
@@ -135,22 +98,17 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
       ) : (
         <p>Importa un contacto para probar la invitación.</p>
       )}
-    </div>
+    </ChatPreviewFrame>
   );
 }
 
 function TemplateArtwork({ w, media, index }) {
-  const uploaded = media.kind === "image" && media.url;
-  const cover = media.kind === "document" && media.url === samplePdfUrl();
-  const thumbnail = "/invitations/design-" + (index + 1) + ".webp";
-  const source = uploaded || (cover ? "/samples/invitacion-portada.png" : thumbnail);
-  const [failed, setFailed] = useState("");
-  const artwork = (uploaded || cover) && failed !== source;
-  return <div className={"templateArtwork art" + (index % 3) + (artwork ? " actualArtwork" : "")}>
-    <img src={failed === source ? thumbnail : source} loading="lazy"
-      alt={artwork ? "Portada de la invitación" : ""}
-      onError={() => setFailed(source)} />
-    {!artwork && <div className="artCaption"><em>{w.couple}</em><span>{dateLabel(w.date)}</span></div>}
+  if (media.url && media.kind !== "none") return <div className="templateArtwork actualArtwork">
+    <AttachmentPreview media={media} artworkOnly />
+  </div>;
+  return <div className={"templateArtwork art" + (index % 3)}>
+    <img src={"/invitations/design-" + (index + 1) + ".webp"} loading="lazy" alt="" />
+    <div className="artCaption"><em>{w.couple}</em><span>{dateLabel(w.date)}</span></div>
   </div>;
 }
 
@@ -258,23 +216,10 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       <div className="templateEditor">
         <div>
           {custom && <CustomCopy stage={stage} value={copy} change={setCopy}/>}
-          {isInvite && <><label>
-            Contenido de la invitación
-            <select
-              disabled={busy}
-              value={media.kind}
-              onChange={(e) => {
-                setMedia({ kind: e.target.value, url: "", name: "" });
-                setError("");
-              }}
-            >
-              {Object.entries(modeNames).map(([v, k]) => (
-                <option value={v} key={v}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isInvite && <><fieldset className="tcChoiceGroup"><legend>Contenido de la invitación</legend>
+            <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
+              aria-pressed={media.kind===kind} onClick={()=>{if(media.kind!==kind){setMedia({kind,url:"",name:""});setError("");}}}>{label}</button>)}</div>
+          </fieldset>
           {media.kind === "document" && (
             <button
               type="button"
@@ -322,38 +267,26 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             </>
           )}
           </>}
-          <label>
-            Destinatario de prueba
-            <select
-              aria-label="Destinatario de prueba"
-              value={person}
-              onChange={(e) => setPerson(e.target.value)}
-            >
-              {!w.guests.length && (
-                <option value="">María José · Ejemplo</option>
-              )}
-              {w.guests.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <fieldset className="tcChoiceGroup"><legend>Destinatario de prueba</legend>
+            <div className="tcRecipientChoices">{w.guests.length ? w.guests.map(x=><button type="button" key={x.id}
+              aria-pressed={person===x.id} onClick={()=>setPerson(x.id)}>{x.name}</button>) :
+              <button type="button" aria-pressed="true">María José · Ejemplo</button>}</div>
+          </fieldset>
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
-          <div className="chat"><div className="chathead"><Flower2/> Te Confirmo <small>Vista previa</small></div>
+          <ChatPreviewFrame>
             <div className="bubble">{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage).body : "Tu mensaje aparecerá aquí."}</div>
-          </div>}
+          </ChatPreviewFrame>}
       </div>
       {error && <p role="alert">{error}</p>}
       <button
-        className="primary"
+        className="primary templateApply"
         disabled={busy || (isInvite && !valid) || (custom && !!customError(stage, copy))}
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(draft)) close();
+            if (await save(isInvite ? {...draft,design:w.design} : draft)) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",
@@ -363,7 +296,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           }
         }}
       >
-        {busy ? "Procesando…" : "Usar esta plantilla"}
+        {busy ? "Procesando…" : isInvite ? "Guardar cambios" : "Usar esta plantilla"}
       </button>
     </Dialog>
   );
@@ -379,6 +312,12 @@ export default function Gallery({ w, save, user, Dialog }) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+  const stageStyles = {
+    invite: styles,
+    followup: ["Cercanas","Clásicas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Modernas","Modernas","Modernas","Cercanas","Personalizadas"],
+    reminder: ["Clásicas","Cercanas","Modernas","Clásicas","Festivas","Modernas","Cercanas","Festivas","Cercanas","Modernas","Modernas","Personalizadas"],
+    thanks: ["Cercanas","Cercanas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Cercanas","Clásicas","Festivas","Modernas","Personalizadas"]
+  }[stage];
   const matches = templates
     .map(([name, text], index) => ({ name, text, index }))
     .filter(
@@ -389,7 +328,7 @@ export default function Gallery({ w, save, user, Dialog }) {
   const example = w.guests[0] || { name: "María José", seats: 2 };
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
     title, index, body: index === customIndex && !w.customMessages?.[stage] ? "Escribe tu propio mensaje para esta etapa." : stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
-  })).filter(({ title, body }) => normalized(title + " " + body).includes(normalized(query.trim())));
+  })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   return (
     <section className="catalog">
       <div className="sectionTop">
@@ -409,10 +348,22 @@ export default function Gallery({ w, save, user, Dialog }) {
       </div>
       <div className="stageNav" aria-label="Etapas del mensaje">
         {Object.entries(stages).map(([key, item]) => <button key={key}
-          aria-pressed={stage === key} onClick={() => { setStage(key); Q(""); O(null); }}>
+          aria-pressed={stage === key} onClick={() => { setStage(key); F("Todas"); Q(""); O(null); }}>
           {item.label}</button>)}
       </div>
       <p>{stages[stage].audience}</p>
+      <div className="catalogFilters">
+        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
+          <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
+            {c}{" "}
+            <small>
+              {c === "Todas"
+                ? templates.length
+                : stageStyles.filter((v) => v === c).length}
+            </small>
+          </button>
+        ))}
+      </div>
       {stage !== "invite" ? <div className="catalogGrid">
         {stageOptions.map(({ title, index, body }) => {
           const active = selection(w, stage) === index;
@@ -426,18 +377,6 @@ export default function Gallery({ w, save, user, Dialog }) {
         })}
         {!stageOptions.length && <p>No hay plantillas con esa búsqueda.</p>}
       </div> : <>
-      <div className="catalogFilters">
-        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
-          <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
-            {c}{" "}
-            <small>
-              {c === "Todas"
-                ? templates.length
-                : styles.filter((v) => v === c).length}
-            </small>
-          </button>
-        ))}
-      </div>
       <div className="catalogGrid">
         {matches.map(({ name, index }) => {
           const m = mediaFor(w, index);
@@ -460,13 +399,11 @@ export default function Gallery({ w, save, user, Dialog }) {
                   )}
                 </p>
                 <div className="sectionTop">
-                  <small>{modeNames[m.kind]}</small>
-                  <button
-                    onClick={() => O(index)}
-                    aria-label={"Vista previa: " + name}
-                  >
-                    {index === customIndex ? "Personalizar" : "Vista previa"}
+                  <button type="button" disabled={w.design===index} aria-label={"Usar "+name}
+                    onClick={()=>index===customIndex && customError("invite",w.customMessages?.invite) ? O(index) : save({...w,design:index})}>
+                    {w.design===index?"Seleccionada":"Usar"}
                   </button>
+                  <button type="button" onClick={()=>O(index)} aria-label={"Editar "+name}>Editar</button>
                 </div>
               </div>
             </article>

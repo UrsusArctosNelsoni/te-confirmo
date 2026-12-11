@@ -55,18 +55,40 @@ export function customError(stage, text) {
   const plain = text.replace(/\{(\w+)\}/g, (token, key) => customFields[stage].includes(key) ? "" : token);
   return /[{}]/.test(plain) ? "Usa los campos disponibles para esta etapa." : "";
 }
-export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : templates[w.design][1];
+export function eventCopy(w,text) {
+  if (!w.eventType || w.eventType === "Boda") return text;
+  return text.replaceAll("¡Se casan {pareja}!","¡Te esperamos en {pareja}!")
+    .replaceAll("{pareja} te invitan a celebrar su boda","Te invitamos a {pareja}")
+    .replaceAll("{pareja} celebran su boda","{pareja} tendrá lugar")
+    .replaceAll("y han reservado","y hemos reservado")
+    .replace(/(?:la boda de|el enlace de|la celebración de|El enlace de|La boda de) \{pareja\}/g,"{pareja}")
+    .replaceAll("al enlace de {pareja}","a {pareja}").replaceAll("Boda de {pareja}","{pareja}").replaceAll("la boda","el evento");
+}
+export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : eventCopy(w,templates[w.design][1]);
 export const question = "¿Confirmas tu asistencia?";
 export const details = (w) =>
   [
     w.venue,
     w.link,
-    w.templateMedia?.[w.design] === undefined ? w.attachment : "",
+    w.templateMedia?.[w.design] === undefined && weddingAttachment(w).kind === "none" ? w.attachment : "",
   ]
     .filter(Boolean)
-    .join(" · ") || "Consulta los detalles con la pareja.";
+    .join(" · ") || "Consulta los detalles con la organización.";
+export function weddingAttachment(w) {
+  const url = w.attachment || "";
+  if (/^data:(application\/pdf|image\/(?:jpeg|png));base64,/i.test(url)) {
+    return { kind: url.startsWith("data:image/") ? "image" : "document", url, name: w.attachmentName };
+  }
+  const ext = url.split(/[?#]/)[0];
+  if (/^https:\/\//i.test(url) && /\.(pdf|jpe?g|png|webp)$/i.test(ext)) {
+    let name = ext.split("/").pop();
+    try { name = decodeURIComponent(name); } catch {}
+    return { kind: /\.pdf$/i.test(ext) ? "document" : "image", url, name: w.attachmentName || name };
+  }
+  return { kind: "none", url: "" };
+}
 export const mediaFor = (w, design = w.design) =>
-  w.templateMedia?.[design] || { kind: "none", url: "" };
+  w.templateMedia?.[design] || weddingAttachment(w);
 export const uid = () => crypto.randomUUID();
 export function capacity(n) {
   return n <= 400 ? Math.max(100, Math.ceil(n / 100) * 100) : Math.max(500, n);
@@ -98,6 +120,18 @@ export function normalizePhone(value) {
   if (/^\+?521\d{10}$/.test(n)) return "+52" + n.slice(-10);
   if (/^52\d{10}$/.test(n)) return "+" + n;
   return /^\+[1-9]\d{7,14}$/.test(n) ? n : "";
+}
+export function displayPhone(value) {
+  const number = normalizePhone(value);
+  if (/^\+52\d{10}$/.test(number)) {
+    const local = number.slice(3);
+    const area = /^(33|55|56|81)/.test(local) ? 2 : 3;
+    return "+52 " + local.slice(0, area) + " " + local.slice(area, -4) + " " + local.slice(-4);
+  }
+  if (/^\+1\d{10}$/.test(number)) {
+    return "+1 " + number.slice(2, 5) + " " + number.slice(5, 8) + " " + number.slice(8);
+  }
+  return value || "";
 }
 export const fields = {
   name: "Nombre / nombre completo",
@@ -274,6 +308,7 @@ export function review(rows, map, existing = [], corrections = {}) {
   });
 }
 export const fresh = () => ({
+  countryCode: "MX", regionCode: "CMX", city: "Ciudad de México", address: "",
   id: uid(),
   couple: "",
   date: "",
@@ -282,7 +317,7 @@ export const fresh = () => ({
   link: "",
   attachment: "",
   design: 0,
-  rounds: 1,
+  rounds: 2,
   directions: true,
   guests: [],
 });
