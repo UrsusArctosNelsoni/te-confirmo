@@ -22,3 +22,7 @@
 @media (any-pointer:coarse) {
   .guestGrid .guestTrash {opacity:1;pointer-events:auto;min-width:44px;min-height:44px}
 }
+
+.editableGuestCell{cursor:text}.editableGuestCell:hover,.editableGuestCell:focus-visible{background:#f1f5ed}
+.inlineGuestEdit{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}.inlineGuestEdit input,.inlineGuestEdit select{flex:1 1 7rem}
+.guestGrid .inlineGuestEdit button{padding:.3rem}.inlineGuestEdit small{flex-basis:100%;color:#893f35}

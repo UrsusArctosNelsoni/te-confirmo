@@ -1,9 +1,9 @@
 import SeatReview from "./SeatReview.jsx";
-import {tables,assignParty} from "./seating.js";
+import {tables,assignParty,partySize} from "./seating.js";
 import Choice from "./Choice.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { displayPhone, review, splitName } from "./model.js";
+import { Plus, Trash2, Check, X } from "lucide-react";
+import { displayPhone, normalizePhone, review, splitName } from "./model.js";
 import { db } from "./store.js";
 import { plan } from "./schedule.js";
 import "./guest-table.css";
@@ -28,6 +28,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   const [search, setSearch] = useState(""), [rsvp, setRsvp] = useState(""), [delivery, setDelivery] = useState("");
   const [sort, setSort] = useState({ key:"", dir:1 }), [draft, setDraft] = useState(null), [error, setError] = useState("");
   const [ledger, setLedger] = useState(null), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
+  const [cell,setCell]=useState(null), [cellError,setCellError]=useState("");
   const request = useRef(0);
   const refresh = useCallback(async () => {
     if (!cloud) return;
@@ -49,9 +50,6 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     free--; reserved.add(g.phone); return true;
   });
   const tableList=tables(w);
-  async function seat(guest,id) {
-    try {setBusy(true);await save(assignParty(w,guest.id,id));} catch(e){notify(e.message);} finally{setBusy(false);}
-  }
   const rows = w.guests.map(g => {
     const parts = g.firstName ? g : splitName(g.name || "");
     return { ...g, original:g, table:tableList.find(t=>t.id===g.tableId)?.number, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
@@ -60,6 +58,58 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   }).filter(g => (!rsvp || rsvp === g.status) && (!delivery || delivery === g.delivery) &&
     (normalize([g.name,g.phone,displayPhone(g.phone),g.email].join(" ")).includes(normalize(search)) || (/^[+\d\s().-]+$/.test(search) && g.phone.includes(search.replace(/[^\d]/g,"")))));
   if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
+  function startEdit(row,key){
+    if(busy)return;
+    if(key==="status" || key==="confirmed"){edit(row.original);return;}
+    setCell({id:row.id,key});setCellError("");
+  }
+  async function commitCell(e,row,key){
+    e.preventDefault();
+    if(busy)return;
+    const value=String(new FormData(e.currentTarget).get("value") ?? "").trim();
+    setBusy(true);
+    try {
+      let next=w;
+      if(key==="table") next=assignParty(w,row.id,value);
+      else {
+        const guest={...row.original};
+        if(key==="seats"){
+          const seats=Number(value);
+          if(!Number.isInteger(seats)||seats<1||seats>999)throw Error("Elige entre 1 y 999 lugares.");
+          if(seats<Number(guest.confirmed||0))throw Error("Revisa los lugares confirmados antes de reducir la reserva.");
+          guest.seats=seats;
+          if(guest.releasedSeatNumbers){
+            guest.releasedSeatNumbers=guest.releasedSeatNumbers.filter(n=>n<=seats);
+            if(!partySize(guest)){guest.tableId=null;guest.releasedSeatNumbers=[];}
+          }
+        }else if(key==="phone"){
+          guest.phone=normalizePhone(value);
+          if(!guest.phone)throw Error("Revisa el teléfono y el código de país.");
+          if(w.guests.some(g=>g.id!==row.id && normalizePhone(g.phone)===guest.phone))throw Error("Teléfono duplicado.");
+        }else{
+          const given=key==="given"?value:row.given, family=key==="family"?value:row.family;
+          if(!given)throw Error("Escribe el nombre del invitado.");
+          Object.assign(guest,splitName(given,family||"—"));
+          if(!family)guest.firstSurname="";
+          guest.name=[given,family].filter(Boolean).join(" ");
+        }
+        next={...w,guests:w.guests.map(g=>g.id===guest.id?guest:g)};
+        if(key==="seats" && guest.tableId)next=assignParty(next,guest.id,guest.tableId);
+      }
+      if(await save(next))setCell(null);
+      else setCellError("No se guardó el cambio. Inténtalo de nuevo.");
+    }catch(error){setCellError(error.message);}finally{setBusy(false);}
+  }
+  function cellEditor(row,key,label){
+    return <form className="inlineGuestEdit" onSubmit={e=>commitCell(e,row,key)} onKeyDown={e=>{if(e.key==="Escape"&&!busy)setCell(null);}}>
+      {key==="table"?<select autoFocus name="value" aria-label={label} defaultValue={row.tableId||""}>
+        <option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</select>:
+        <input autoFocus name="value" aria-label={label} type={key==="seats"?"number":key==="phone"?"tel":"text"} min={1} max={999} defaultValue={row[key]} required={key!=="family"}/>}
+      <button type="submit" disabled={busy} aria-label="Guardar cambio"><Check size={16}/></button>
+      <button type="button" disabled={busy} aria-label="Cancelar edición" onClick={()=>setCell(null)}><X size={16}/></button>
+      {cellError && <small role="alert">{cellError}</small>}
+    </form>;
+  }
   async function add() {
     if (!draft || busy) return;
     const { g, error:problem } = review([[draft.given,draft.family,draft.phone,draft.seats]],
@@ -123,15 +173,22 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
         {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</Choice></td>
-      <td>Sin asignar</td><td>Sin enviar</td><td>Pendiente</td><td>0</td>
+      <td/><td>Sin enviar</td><td>Pendiente</td><td>0</td>
       <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
     </tr>{error && <tr className="guestDraft"><td colSpan={9}><strong role="alert">{error}</strong></td></tr>}</>}
-    {rows.map(g=><tr key={g.id}>{columns.map(([key])=><td key={key} className={key==="phone"?"guestPhone":undefined}>
-      {key==="table" ? <Choice aria-label={"Mesa de "+g.name} disabled={busy} value={g.tableId || ""} onChange={e=>seat(g,e.target.value)}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</Choice> : key==="status" ? <span className={"state "+g.status}>{g.status}</span>
-        : key==="given" ? <button type="button" className="guestName" aria-label={"Revisar a "+g.name} onClick={()=>edit(g.original)}>{g.given}</button>
-        : key==="phone" ? displayPhone(g.phone) : g[key] || (g[key]===0 ? 0:"—")}
-      </td>)}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
+    {rows.map(g=><tr key={g.id}>{columns.map(([key,label])=>{
+      if(cell?.id===g.id && cell.key===key)return <td key={key}>{cellEditor(g,key,label)}</td>;
+      const editable=key!=="delivery";
+      return <td key={key} className={[key==="phone"?"guestPhone":"",editable?"editableGuestCell":""].join(" ")}
+        tabIndex={editable?0:undefined} aria-label={editable?label+" de "+g.name:undefined}
+        title={editable?"Doble clic para editar":undefined}
+        onDoubleClick={editable?()=>startEdit(g,key):undefined}
+        onPointerUp={editable?e=>{if(e.pointerType==="touch")startEdit(g,key);}:undefined}
+        onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key);}}:undefined}>
+        {key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
+          key==="given"?<strong>{g.given}</strong>:key==="phone"?displayPhone(g.phone):g[key]??""}
+      </td>;})}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
     </tr>)}</tbody></table></div>
     {!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}
   </div>;
