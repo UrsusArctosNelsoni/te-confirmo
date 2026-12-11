@@ -375,6 +375,10 @@ function Importer({ w, save, close }) {
 }
 function WeddingForm({ w, save, close, user }) {
   const [d, D] = useState({ ...w });
+  const [automaticDeadline, setAutomaticDeadline] = useState(!w.deadline);
+  const deadline = automaticDeadline
+    ? (d.date ? dayOffset(d.date, -10) : "")
+    : d.deadline;
   const [uploading, setUploading] = useState(false),
     [fileError, setFileError] = useState("");
   async function attach(file) {
@@ -442,7 +446,7 @@ function WeddingForm({ w, save, close, user }) {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await save(d)) close();
+          if (await save({ ...d, deadline })) close();
         }}
       >
         <label>Tipo de evento<Choice value={d.eventType || "Boda"} onChange={e=>D({...d,eventType:e.target.value})}>{eventTypes.map(t=><option key={t}>{t}</option>)}</Choice></label>
@@ -455,8 +459,11 @@ function WeddingForm({ w, save, close, user }) {
               type="date"
               required
               max={d.date}
-              value={d.deadline}
-              onChange={(e) => D({ ...d, deadline: e.target.value })}
+              value={deadline}
+              onChange={(e) => {
+                setAutomaticDeadline(false);
+                D({ ...d, deadline: e.target.value });
+              }}
             />
           </label>
         </div>
