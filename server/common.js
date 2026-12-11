@@ -90,11 +90,12 @@ export function payload(w, g, kind) {
     values.push(details(w));
   } else {
     const directions = kind === "directions";
-    const stage = directions ? "reminder" : "followup";
+    const second = kind === "reminder2" && (w.messageStyles?.followup2 !== undefined || w.flowVariants?.followup2 === undefined && !!process.env.META_FOLLOWUP2_TEMPLATES);
+    const stage = directions ? "reminder" : second ? "followup2" : "followup";
     const index = slotIndex(w, directions ? "reminder" : kind.replace("reminder","followup"));
-    const configured = generalEvent ? (directions ? process.env.META_GENERAL_REMINDER_TEMPLATES : process.env.META_GENERAL_FOLLOWUP_TEMPLATES) : directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
+    const configured = second ? (generalEvent ? process.env.META_GENERAL_FOLLOWUP2_TEMPLATES : process.env.META_FOLLOWUP2_TEMPLATES) : generalEvent ? (directions ? process.env.META_GENERAL_REMINDER_TEMPLATES : process.env.META_GENERAL_FOLLOWUP_TEMPLATES) : directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
     const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
-    name = JSON.parse(configured || "[]")[index] || (!generalEvent && index === 0 ? legacy : undefined);
+    name = JSON.parse(configured || "[]")[index] || (!second && !generalEvent && index === 0 ? legacy : undefined);
     if (index === customIndex) name = approvedCustom(w, stage);
     values = stageMessage(w, g, stage, index).values;
   }

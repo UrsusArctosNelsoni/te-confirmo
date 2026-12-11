@@ -46,6 +46,8 @@ export const customIndex = 11;
 export const customFields = {
   invite: ["nombre", "pareja", "fecha", "lugares"],
   followup: ["nombre", "pareja", "cupo", "cierre"],
+  followup2: ["nombre", "pareja", "cupo", "cierre"],
+  eventDetails: ["nombre", "pareja"],
   reminder: ["nombre", "pareja", "ubicacion"],
   thanks: ["nombre", "pareja", "confirmados"],
 };

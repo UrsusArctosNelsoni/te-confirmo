@@ -644,7 +644,7 @@ function Messages({ w, save, cloud, notify }) {
           Enviar recordatorio con indicaciones a confirmados
         </label>
         <button onClick={() => {
-          const next={...w,design,rounds,directions}, flow=flowSettings(next);
+          const next={...w,design,rounds,directions}, flow=flowSettings(next,!cloud);
           if(flow.rounds!==rounds || flow.directions!==directions) return notify("Revisa el límite de mensajes y los datos de ubicación en Flujo de mensajes.");
           return save(next);
         }}>
@@ -701,7 +701,7 @@ function Messages({ w, save, cloud, notify }) {
         </label>
         <label>Etapa del mensaje
           <Choice value={stage} onChange={(e) => setStage(e.target.value)}>
-            {Object.entries(stages).map(([key, item]) => <option value={key} key={key}>{item.label}</option>)}
+            {Object.entries(stages).filter(([key])=>key!=="eventDetails" || !cloud || w.entitlements?.eventDetails===true).map(([key, item]) => <option value={key} key={key}>{item.label}</option>)}
           </Choice>
         </label>
         {stage === "invite" ? <>
@@ -1001,7 +1001,7 @@ function App() {
                     </button>
                   ))}
                 </div>}
-                {tab === "Flujo de mensajes" ? <FlowBuilder key={w.id} w={w} save={save}/> : tab === "Plantillas" ? (
+                {tab === "Flujo de mensajes" ? <FlowBuilder key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
                     w={w}

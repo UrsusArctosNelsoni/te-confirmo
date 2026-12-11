@@ -2,7 +2,7 @@ import { eventCopy, customIndex, seatLabel } from "./model.js";
 
 export const stages = {
   invite: { label: "Invitación", audience: "Primer contacto con cada invitado." },
-  followup: { label: "Seguimiento", audience: "Para quienes aún no responden, antes del cierre.", options: [
+  followup: { label: "Seguimiento 1", audience: "Para quienes aún no responden, antes del cierre.", options: [
     ["Amable", "Hola, {nombre}. ¿Nos acompañas en la boda de {pareja}? Tienes {cupo} lugar(es) reservados. Por favor responde antes del {cierre}."],
     ["Última llamada", "{nombre}, estamos cerrando la lista de la boda de {pareja}. Tu invitación tiene {cupo} lugar(es). ¿Puedes confirmarnos antes del {cierre}?"],
     ["Cuenta regresiva", "{nombre}, falta poco para la boda de {pareja}. ¿Cuántos de tus {cupo} lugares usarás? Recibimos respuestas hasta el {cierre}."],
@@ -15,6 +15,20 @@ export const stages = {
     ["Breve", "{nombre}, ¿nos acompañas a celebrar con {pareja}? Lugares reservados: {cupo}. Fecha límite: {cierre}."],
     ["Con cariño", "Queremos saber si nos acompañarás, {nombre}. Para la boda de {pareja} guardamos {cupo} lugares. Con cariño, esperamos tu respuesta antes del {cierre}."],
     ["Personalizada", ""],
+  ] },
+  followup2: { label: "Seguimiento 2", audience: "Segundo contacto con quienes siguen sin responder.", options: [
+    ["Antes del cierre","Hola, {nombre}. Estamos por cerrar la lista de {pareja}. ¿Contamos contigo? Responde antes del {cierre}."],
+    ["Última consulta","{nombre}, ¿nos confirmas cuántos de tus {cupo} lugares vas a usar? Cerramos el {cierre}."],
+    ["En una línea","{nombre}, ¿vienes a celebrar con {pareja}? Aún puedes responder hasta el {cierre}."],
+    ["Tu mesa","{nombre}, nos falta tu respuesta para terminar las mesas de {pareja}. ¿Nos ayudas antes del {cierre}?"],
+    ["En familia","Hola, {nombre}. Para preparar la llegada de tu familia, ¿cuántos lugares confirmas de los {cupo} reservados?"],
+    ["Entre amigos","¡Hola, {nombre}! Estamos haciendo el último recuento para {pareja}. ¿Te sumas?"],
+    ["Formal","{nombre}, agradeceremos tu confirmación final para {pareja} antes del {cierre}."],
+    ["Últimos preparativos","{nombre}, estamos afinando los preparativos de {pareja}. ¿Usarás tus lugares reservados?"],
+    ["Planes de viaje","Hola, {nombre}. ¿Pudiste definir tus planes? Cuéntanos si te veremos en {pareja}."],
+    ["Respuesta rápida","{nombre}, falta tu respuesta para {pareja}. Puedes confirmar o declinar aquí."],
+    ["Con cariño","{nombre}, nos encantará verte. Si tus planes cambiaron, avísanos antes del {cierre}."],
+    ["Personalizada",""],
   ] },
   reminder: { label: "Recordatorio", audience: "Indicaciones para quienes confirmaron, diez días antes de la boda o al confirmar después.", options: [
     ["Cómo llegar", "¡Nos vemos pronto, {nombre}! Para la boda de {pareja}, te compartimos cómo llegar: {ubicacion}."],
@@ -29,6 +43,20 @@ export const stages = {
     ["En tu agenda", "{nombre}, agrega a tu agenda el lugar de la boda de {pareja}: {ubicacion}."],
     ["Breve", "{nombre}, un recordatorio para la boda de {pareja}. Destino: {ubicacion}. ¡Hasta pronto!"],
     ["Personalizada", ""],
+  ] },
+  eventDetails: { label: "Detalles del evento", audience: "Complemento opcional para confirmados, un día antes del evento.", options: [
+    ["Ruta de llegada","Hola, {nombre}. Te compartimos cómo llegar a {pareja}."],
+    ["Antes de salir","{nombre}, aquí tienes los detalles para planear tu salida."],
+    ["Guía breve","{nombre}, guarda esta guía de llegada para {pareja}."],
+    ["Punto de encuentro","Nos vemos pronto, {nombre}. Estos son los datos de nuestro punto de encuentro."],
+    ["En familia","{nombre}, comparte estas indicaciones con quienes te acompañan."],
+    ["Todo listo","¡Todo listo para {pareja}! {nombre}, lleva estos datos a la mano."],
+    ["Información de acceso","{nombre}, consulta las indicaciones de acceso para {pareja}."],
+    ["Llegada sin prisas","{nombre}, planea tu recorrido con estas recomendaciones."],
+    ["Para el camino","Buen viaje, {nombre}. Te dejamos los detalles para llegar a {pareja}."],
+    ["En tu agenda","{nombre}, guarda la información práctica de {pareja} en tu agenda."],
+    ["Hasta pronto","¡Ya falta poco, {nombre}! Aquí tienes los últimos detalles de {pareja}."],
+    ["Personalizada",""],
   ] },
   thanks: { label: "Agradecimiento", audience: "Respuesta automática al confirmar el número de lugares.", options: [
     ["Cálido", "¡Gracias por confirmar, {nombre}! Nos hace mucha ilusión que nos acompañes en la boda de {pareja}. Registramos {confirmados}."],
@@ -45,9 +73,35 @@ export const stages = {
     ["Personalizada", ""],
   ] },
 };
-export const selection = (w, stage) => w.messageStyles?.[stage] ?? 0;
+export function selection(w, stage) {
+  if (stage === "invite") return w.design ?? 0;
+  return w.messageStyles?.[stage] ?? (stage === "followup2" ? w.flowVariants?.followup2 : undefined) ?? 0;
+}
+
+export function favorites(w, stage) {
+  const active = selection(w, stage);
+  return [...new Set([active, ...(w.templateFavorites?.[stage] || [])])].slice(0, 3);
+}
+
+export function selectTemplate(w, stage, index) {
+  const previous = selection(w, stage);
+  const prior = favorites(w, stage);
+  const kept = prior.includes(index) || prior.length < 3 ? prior : prior.filter(i => i !== previous);
+  return {
+    ...w,
+    ...(stage === "invite" ? { design: index } : { messageStyles: { ...w.messageStyles, [stage]: index } }),
+    ...(stage === "followup2" && index === customIndex && { customMessages: { ...w.customMessages, followup2: customCopy(w, stage) } }),
+    templateFavorites: { ...w.templateFavorites, [stage]: [...new Set([index, ...kept])].slice(0, 3) }
+  };
+}
+export function customCopy(w, stage) {
+  if (stage === "followup2" && w.messageStyles?.followup2 === undefined && w.flowVariants?.followup2 === customIndex) {
+    return w.customMessages?.followup2 ?? w.customMessages?.followup ?? "";
+  }
+  return w.customMessages?.[stage] || "";
+}
 export function stageMessage(w, g, stage, index = selection(w, stage)) {
-  const template = index === customIndex ? w.customMessages?.[stage] || "" : stages[stage]?.options?.[index]?.[1];
+  const template = index === customIndex ? customCopy(w, stage) : stages[stage]?.options?.[index]?.[1];
   if (template === undefined) throw Error("Plantilla inválida.");
   const fields = { nombre: g.name, pareja: w.couple, cupo: String(g.seats),
     cierre: w.deadline, ubicacion: [w.venue, w.link].filter(Boolean).join(" · "),
@@ -61,5 +115,9 @@ export function stageMessage(w, g, stage, index = selection(w, stage)) {
   const extra = stage === "thanks"
     ? " Si tienes restricciones alimentarias, responde «Dieta: …». Para indicar si necesitas traslado, responde «Transporte: …»."
     : "";
-  return { body: body + extra, values };
+  const logistics = stage === "eventDetails" ? [
+    w.address || w.venue, w.link, w.arrivalTransport && "Transporte: " + w.arrivalTransport,
+    w.arrivalTips && "Recomendaciones: " + w.arrivalTips
+  ].filter(Boolean) : [];
+  return { body: [body + extra, ...logistics].join("\n"), values };
 }

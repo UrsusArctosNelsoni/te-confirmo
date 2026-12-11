@@ -6,11 +6,12 @@ import {
   Check,
   Flower2,
   Search,
+  Star,
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
 import { templates, question, details, invite, mediaFor, customIndex, customFields, customError, dateLabel } from "./model.js";
-import { stages, selection, stageMessage } from "./journey.js";
+import { stages, selection, stageMessage, favorites, customCopy, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
 const styles = [
@@ -138,7 +139,7 @@ function CustomCopy({ stage, value, change }) {
 function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isInvite = stage === "invite";
   const custom = index === customIndex;
-  const [copy, setCopy] = useState(w.customMessages?.[stage] || "");
+  const [copy, setCopy] = useState(customCopy(w, stage));
   const [media, setMedia] = useState(mediaFor(w, index)),
     [person, setPerson] = useState(w.guests[0]?.id || ""),
     [error, setError] = useState(""),
@@ -149,7 +150,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     seats: 2,
   };
   const draft = {
-    ...w,
+    ...(isInvite ? w : selectTemplate(w, stage, index)),
     ...(isInvite ? { design: index, templateMedia: { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
     ...(custom && { customMessages: { ...w.customMessages, [stage]: copy.trim() } }),
@@ -312,12 +313,13 @@ export default function Gallery({ w, save, user, Dialog }) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+  const category = stage === "followup2" ? "followup" : stage === "eventDetails" ? "reminder" : stage;
   const stageStyles = {
     invite: styles,
     followup: ["Cercanas","Clásicas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Modernas","Modernas","Modernas","Cercanas","Personalizadas"],
     reminder: ["Clásicas","Cercanas","Modernas","Clásicas","Festivas","Modernas","Cercanas","Festivas","Cercanas","Modernas","Modernas","Personalizadas"],
     thanks: ["Cercanas","Cercanas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Cercanas","Clásicas","Festivas","Modernas","Personalizadas"]
-  }[stage];
+  }[category];
   const matches = templates
     .map(([name, text], index) => ({ name, text, index }))
     .filter(
@@ -327,8 +329,20 @@ export default function Gallery({ w, save, user, Dialog }) {
     );
   const example = w.guests[0] || { name: "María José", seats: 2 };
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
-    title, index, body: index === customIndex && !w.customMessages?.[stage] ? "Escribe tu propio mensaje para esta etapa." : stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+    title, index, body: index === customIndex && !customCopy(w, stage) ? "Escribe tu propio mensaje para esta etapa." : stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
   })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
+  const starred = favorites(w, stage);
+  const activeIndex = selection(w, stage);
+  function star(index, name) {
+    const current = starred.includes(index);
+    const locked = index === activeIndex || (!current && starred.length >= 3);
+    return <button type="button" className="favoriteStar" disabled={locked} aria-pressed={current}
+      aria-label={(current ? "Favorita: " : "Marcar como favorita: ") + name}
+      title={index === activeIndex ? "La plantilla seleccionada siempre es favorita" : locked ? "Quita otra favorita para agregar esta" : current ? "Quitar de favoritas" : "Agregar a favoritas"}
+      onClick={() => save({...w, templateFavorites:{...w.templateFavorites,[stage]:current ? starred.filter(i=>i!==index) : [...starred,index]}})}>
+      <Star size={18} fill={current ? "currentColor" : "none"}/>
+    </button>;
+  }
   return (
     <section className="catalog">
       <div className="sectionTop">
@@ -347,11 +361,12 @@ export default function Gallery({ w, save, user, Dialog }) {
         </label>
       </div>
       <div className="stageNav" aria-label="Etapas del mensaje">
-        {Object.entries(stages).map(([key, item]) => <button key={key}
+        {Object.entries(stages).filter(([key])=>key!=="eventDetails" || !user || w.entitlements?.eventDetails===true).map(([key, item]) => <button key={key}
           aria-pressed={stage === key} onClick={() => { setStage(key); F("Todas"); Q(""); O(null); }}>
           {item.label}</button>)}
       </div>
-      <p>{stages[stage].audience}</p>
+      <p>{stages[stage].audience} {stage==="eventDetails" && "Actívalo en Flujo de mensajes."}</p>
+      <small>Favoritas para el flujo: {starred.length} de 3. La seleccionada cuenta como favorita.</small>
       <div className="catalogFilters">
         {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
           <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
@@ -368,10 +383,10 @@ export default function Gallery({ w, save, user, Dialog }) {
         {stageOptions.map(({ title, index, body }) => {
           const active = selection(w, stage) === index;
           return <article key={title}><div className="templateInfo"><div className="sectionTop">
-            <h3>{title}</h3>{active && <small><Check size={14}/> En uso</small>}</div>
+            <h3>{title}</h3>{star(index,title)}{active && <small><Check size={14}/> En uso</small>}</div>
             <blockquote>{body}</blockquote>
-            {index === customIndex ? <button onClick={() => O(index)}>{w.customMessages?.[stage] ? "Editar mensaje" : "Personalizar"}</button>
-              : <button disabled={active} onClick={() => save({ ...w, messageStyles: { ...w.messageStyles, [stage]: index } })}>
+            {index === customIndex ? <>{active && <button className="templateSelect" disabled>Seleccionada</button>}<button onClick={() => O(index)}>{w.customMessages?.[stage] ? "Editar mensaje" : "Personalizar"}</button></>
+              : <button className="templateSelect" disabled={active} onClick={() => save(selectTemplate(w, stage, index))}>
               {active ? "Plantilla seleccionada" : "Usar " + title}</button>}
           </div></article>;
         })}
@@ -385,7 +400,7 @@ export default function Gallery({ w, save, user, Dialog }) {
               <TemplateArtwork w={w} media={m} index={index}/>
               <div className="templateInfo">
                 <div className="sectionTop">
-                  <h3>{name}</h3>
+                  <h3>{name}</h3>{star(index,name)}
                   {w.design === index && (
                     <small>
                       <Check size={14} /> En uso
@@ -399,8 +414,8 @@ export default function Gallery({ w, save, user, Dialog }) {
                   )}
                 </p>
                 <div className="sectionTop">
-                  <button type="button" disabled={w.design===index} aria-label={"Usar "+name}
-                    onClick={()=>index===customIndex && customError("invite",w.customMessages?.invite) ? O(index) : save({...w,design:index})}>
+                  <button type="button" className="templateSelect" disabled={w.design===index} aria-label={(w.design===index?"Seleccionada: ":"Usar ")+name}
+                    onClick={()=>index===customIndex && customError("invite",w.customMessages?.invite) ? O(index) : save(selectTemplate(w, "invite", index))}>
                     {w.design===index?"Seleccionada":"Usar"}
                   </button>
                   <button type="button" onClick={()=>O(index)} aria-label={"Editar "+name}>Editar</button>
