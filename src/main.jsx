@@ -966,7 +966,8 @@ function App() {
               finish={importNow=>{T("Invitados");D(importNow ? "import" : "");}}/> : <div className={role === "planner" ? "plannerShell" : undefined}>
             {role === "planner" && <PlannerSidebar events={list} event={w} overview={overview} filter={portfolioFilter}
               showPortfolio={value=>{setPortfolioFilter(value);setOverview(true);}}
-              showConfirmations={()=>eventTab("Invitados")} chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
+              showConfirmations={()=>eventTab("Invitados")} showSeating={()=>eventTab("Plano de mesas")}
+              chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
               create={()=>D("new")} settings={()=>D("details")} profile={()=>editProfile(true)}/>}
             <main className="desk">
             {role === "planner" && overview ? <PlannerDashboard filter={portfolioFilter} setFilter={setPortfolioFilter} events={list} create={()=>D("new")} refresh={reload}
@@ -1021,7 +1022,7 @@ function App() {
                   ))}
                 </div>
                 <div className="tabs workspaceFolders" role="group" aria-label="Secciones del evento">
-                  {["Invitados", "Plano de mesas", "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
+                  {["Invitados", ...(role === "planner" ? [] : ["Plano de mesas"]), "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
                       aria-pressed={tab === x}

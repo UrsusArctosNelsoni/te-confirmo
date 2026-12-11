@@ -1,6 +1,6 @@
 import Choice from "./Choice.jsx";
 import React, {useEffect, useRef, useState} from "react";
-import {LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Settings2, Users, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
+import {LayoutGrid, LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Settings2, Users, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
 import "./planner-sidebar.css";
 
 const portfolio = [
@@ -8,7 +8,7 @@ const portfolio = [
   ["En curso","En curso",CalendarDays],["Finalizado","Finalizados",CircleCheck]
 ];
 
-export default function PlannerSidebar({events,event,overview,filter,showPortfolio,showConfirmations,chooseEvent,create,settings,profile}) {
+export default function PlannerSidebar({events,event,overview,filter,showPortfolio,showConfirmations,showSeating,chooseEvent,create,settings,profile}) {
   const [compact,setCompact] = useState(()=>{try{return localStorage.getItem("tc.planner.compact")==="1";}catch{return false;}});
   const dialog=useRef(null);
   useEffect(()=>{
@@ -39,6 +39,7 @@ export default function PlannerSidebar({events,event,overview,filter,showPortfol
         <label>Evento seleccionado<Choice value={event?.id || ""} disabled={!events.length} onChange={e=>go(()=>chooseEvent(e.target.value))}>
           {!events.length && <option value="">Sin eventos</option>}{events.map(e=><option key={e.id} value={e.id}>{e.couple}</option>)}</Choice></label>}
         {item("Confirmaciones",Users,showConfirmations,!overview && !!event,!event)}
+        {item("Plano de mesas",LayoutGrid,showSeating,false,!event)}
         {item("Datos del evento",Settings2,settings,false,!event)}</div>
       <div className="psGroup">{item("Mi perfil",UserRound,profile)}</div></nav></>;
   }
