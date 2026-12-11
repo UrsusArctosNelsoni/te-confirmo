@@ -353,6 +353,18 @@ export default function Gallery({ w, save, user, Dialog }) {
   })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   const starred = favorites(w, stage);
   const activeIndex = selection(w, stage);
+  function cardActions(index, name) {
+    const active = index === activeIndex;
+    function useTemplate() {
+      if (index === customIndex && customError(stage, customCopy(w, stage))) O(index);
+      else save(selectTemplate(w, stage, index));
+    }
+    return <div className="sectionTop">
+      <button type="button" className="templateSelect" disabled={active} onClick={useTemplate}
+        aria-label={(active ? "Seleccionada: " : "Usar ") + name}>{active ? "Seleccionada" : "Usar"}</button>
+      <button type="button" onClick={() => O(index)} aria-label={"Editar " + name}>Editar</button>
+    </div>;
+  }
   function star(index, name) {
     const current = starred.includes(index);
     const locked = index === activeIndex || (!current && starred.length >= 3);
@@ -407,10 +419,7 @@ export default function Gallery({ w, save, user, Dialog }) {
           return <article key={title}><div className="templateInfo"><div className="sectionTop">
             <h3>{title}</h3>{star(index,title)}{active && <small><Check size={14}/> En uso</small>}</div>
             <blockquote>{body}</blockquote>
-            {index === customIndex ? <>{active && <button className="templateSelect" disabled>Seleccionada</button>}<button onClick={() => O(index)}>{w.customMessages?.[stage] ? "Editar mensaje" : "Personalizar"}</button></>
-              : <button className="templateSelect" disabled={active} onClick={() => save(selectTemplate(w, stage, index))}>
-              {active ? "Plantilla seleccionada" : "Usar " + title}</button>}
-            {index !== customIndex && <button onClick={()=>O(index)} aria-label={"Editar "+title}>Editar</button>}
+            {cardActions(index, title)}
           </div></article>;
         })}
         {!stageOptions.length && <p>No hay plantillas con esa búsqueda.</p>}
@@ -436,13 +445,7 @@ export default function Gallery({ w, save, user, Dialog }) {
                     w.guests[0] || { name: "María José", seats: 2 },
                   )}
                 </p>
-                <div className="sectionTop">
-                  <button type="button" className="templateSelect" disabled={w.design===index} aria-label={(w.design===index?"Seleccionada: ":"Usar ")+name}
-                    onClick={()=>index===customIndex && customError("invite",w.customMessages?.invite) ? O(index) : save(selectTemplate(w, "invite", index))}>
-                    {w.design===index?"Seleccionada":"Usar"}
-                  </button>
-                  <button type="button" onClick={()=>O(index)} aria-label={"Editar "+name}>Editar</button>
-                </div>
+                {cardActions(index, name)}
               </div>
             </article>
           );
