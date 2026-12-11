@@ -61,6 +61,8 @@ dialog:has(.fbTrialControls) .tcPreview {
   width:min(100cqw, calc(100cqh * 70.6 / 146.6), 290px);
   height:auto; margin:0; border-radius:12% / 5.8%;
 }
+/* Follow the handset's responsive curve, inset by the bezel thickness. */
+dialog:has(.fbTrialControls) .tcPreviewScreen { border-radius:8.5% / 3.7%; }
 .tcPreviewScreen { container-type:inline-size; }
 .tcPreview .bubble, .tcPreview .replyTrial, .tcPreview .tcAnswer,
 .tcPreview .bubble p, .tcPreview .replyKeys button, .tcPreview .tcTextComposer input {
