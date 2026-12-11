@@ -1,3 +1,4 @@
+import SeatReview from "./SeatReview.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import {Armchair,Bath,DoorOpen,Flag,Flower2,Gift,GripVertical,Grid,Maximize,Minus,Music,Plus,Square,Users,Utensils,Wine} from "lucide-react";
 import Choice from "./Choice.jsx";
@@ -165,7 +166,7 @@ export default function SeatingPlan({w,save,onBack}){
 <h3>Selección</h3>{item?<><strong>{item.kind==="table"?"Mesa "+item.number:item.kind}</strong>{item.kind==="table" && <button onClick={()=>setResize({key:typeKey(item),name:tableTypes.find(t=>t[0]===item.shape)?.[1]||"Mesa",capacity:item.capacity,equal:["round","square","cocktail"].includes(item.shape),round:item.shape!=="square",dims:size(item).map(n=>Number((n/unit).toFixed(2)))})}>Medidas de este tipo</button>}<button disabled={busy} onClick={()=>removeItem(item)}>Retirar</button></>:<small>Selecciona una mesa o un elemento del plano.</small>}    {resize && <form key={resize.key} className="floorConfig" onSubmit={applySize}><strong>{resize.name} · {resize.capacity} lugares</strong>
       {(resize.equal?[resize.round?"Diámetro (m)":"Lado (m)"]:["Largo (m)","Fondo (m)"]).map((label,index)=><label key={label}>{label}<input type="number" required min=".1" max="100" step=".01" name={index===0?"width":"depth"} defaultValue={resize.dims[index]}/></label>)}
       <button disabled={busy}>Aplicar a todas las de este tipo</button><button type="button" onClick={()=>setResize(null)}>Cancelar</button></form>}
-</div>:<><p>{w.guests.filter(g=>g.tableId).length} asignados · {w.guests.filter(g=>!g.tableId).length} sin asignar</p><input placeholder="Buscar invitado" aria-label="Buscar invitado" value={search} onChange={e=>find(e.target.value)}/>
+</div>:<><SeatReview event={w} save={save}/><p>{w.guests.filter(g=>g.tableId).length} asignados · {w.guests.filter(g=>!g.tableId).length} sin asignar</p><input placeholder="Buscar invitado" aria-label="Buscar invitado" value={search} onChange={e=>find(e.target.value)}/>
       <Choice value={filter} onChange={e=>setFilter(e.target.value)}>{["Todos","Sin asignar","Asignados"].map(v=><option key={v}>{v}</option>)}</Choice>
       {picked && <button onClick={()=>assign(picked,"")}>Dejar sin mesa</button>}
       {w.guests.filter(g=>g.name.toLowerCase().includes(search.toLowerCase()) && (filter==="Todos"||(filter==="Asignados")===!!g.tableId)).map(g=><button key={g.id} draggable onDragStart={e=>startDrag(e,{party:g.id})} aria-pressed={picked===g.id} onClick={()=>{pick(picked===g.id?"":g.id);tell("Toca una mesa para asignar esta invitación.");}}><Users size={16}/><span>{g.name}<small>{all.find(i=>i.id===g.tableId)?"Mesa "+all.find(i=>i.id===g.tableId).number:"Sin asignar"} · {partySize(g)} lugares</small></span></button>)}</>}</aside></div>

@@ -1,3 +1,4 @@
+import SeatReview from "./SeatReview.jsx";
 import {tables,assignParty} from "./seating.js";
 import Choice from "./Choice.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -97,7 +98,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       setConfirm(false);
     } catch(e) { notify(e.message); } finally { setBusy(false); }
   }
-  return <div className="guestGrid">
+  return <div className="guestGrid"><SeatReview event={w} save={save}/>
     <div className="actions"><button onClick={() => { setError(""); setDraft(draft || {...blank}); }}><Plus size={15}/> Nuevo invitado</button>
       <button disabled={busy || !targets.length} onClick={() => setConfirm(true)}>Enviar pendientes ({targets.length})</button>
       <small>{remaining == null ? "Consultando saldo…" : remaining+" invitaciones disponibles"}</small>
