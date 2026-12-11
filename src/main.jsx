@@ -44,6 +44,8 @@ import PlannerDashboard from "./PlannerDashboard.jsx";
 import {eventTypes, mexicoDate, dayOffset} from "./portfolio.js";
 import { flowSettings } from "./flow.js";
 import FlowBuilder from "./FlowBuilder.jsx";
+import SeatingPlan from "./SeatingPlan.jsx";
+import {tables as seatingTables} from "./seating.js";
 import GuestTable from "./GuestTable.jsx";
 import Gallery, { InvitationPreview } from "./Templates.jsx";
 import Profile from "./Profile.jsx";
@@ -991,7 +993,7 @@ function App() {
                   ))}
                 </div>
                 {role !== "planner" && <div className="tabs workspaceFolders" role="group" aria-label="Secciones del evento">
-                  {["Invitados", "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
+                  {["Invitados", "Plano de mesas", "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
                     <button
                       className={tab === x ? "active" : ""}
                       aria-pressed={tab === x}
@@ -1002,7 +1004,7 @@ function App() {
                     </button>
                   ))}
                 </div>}
-                {tab === "Flujo de mensajes" ? <FlowBuilder Dialog={Dialog} key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
+                {tab === "Plano de mesas" ? <SeatingPlan key={w.id} w={w} save={save}/> : tab === "Flujo de mensajes" ? <FlowBuilder Dialog={Dialog} key={w.id} w={w} save={save} demo={screen !== "cloud"}/> : tab === "Plantillas" ? (
                   <Gallery
                     key={w.id}
                     w={w}
@@ -1039,6 +1041,7 @@ function App() {
                                 "Estado",
                                 "Alimentación",
                                 "Transporte",
+                                "Mesa",
                               ],
                               ...w.guests.map((g) => [
                                 g.name,
@@ -1053,6 +1056,7 @@ function App() {
                                 g.status,
                                 g.diet,
                                 g.ride,
+                                seatingTables(w).find(t=>t.id===g.tableId)?.number ?? "",
                               ]),
                             ])
                           }

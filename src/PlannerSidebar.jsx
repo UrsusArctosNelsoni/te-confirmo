@@ -1,13 +1,13 @@
 import Choice from "./Choice.jsx";
 import React, {useEffect, useRef, useState} from "react";
-import {GitBranch, LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Users, Layers, MessageCircle, Settings2, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
+import {LayoutGrid, GitBranch, LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Users, Layers, MessageCircle, Settings2, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
 import "./planner-sidebar.css";
 
 const portfolio = [
   ["Todos","Mis eventos",LayoutDashboard],["Requiere atención","Requieren atención",CircleAlert],
   ["En curso","En curso",CalendarDays],["Finalizado","Finalizados",CircleCheck]
 ];
-const tabs = [["Invitados",Users],["Plantillas",Layers],["Flujo de mensajes",GitBranch],["Mensajes",MessageCircle]];
+const tabs = [["Invitados",Users],["Plano de mesas",LayoutGrid],["Plantillas",Layers],["Flujo de mensajes",GitBranch],["Mensajes",MessageCircle]];
 
 export default function PlannerSidebar({events,event,overview,filter,tab,showPortfolio,showTab,chooseEvent,create,settings,profile}) {
   const [compact,setCompact] = useState(()=>{try{return localStorage.getItem("tc.planner.compact")==="1";}catch{return false;}});

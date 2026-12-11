@@ -1,0 +1,21 @@
+.seatPlan {background:#fffefa;color:#203f34;border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vw,24px)}
+.seatPlan h2,.seatPlan h3,.seatPlan header p {margin:0}
+.seatTools,.seatSelection {display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin:16px 0}
+.seatTools label {width:145px}.seatTools label:nth-child(2){width:90px}
+.seatHint {min-height:1.4em;color:#465f50}
+.seatWorkspace {display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,23%);gap:14px}
+.seatScroll {overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:12px;background:#f5f6ef}
+.seatBoard {position:relative;min-width:780px;background-image:radial-gradient(#bac9b8 1px,transparent 1px);background-size:16px 16px}
+.seatBoard>p {position:absolute;left:28px;top:20px;color:#4c6354}
+.seatObject {position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;width:120px;height:74px;padding:3px;background:#e3eddf;border:2px solid #718d72;color:#234936;cursor:grab}
+.seatObject.round {width:82px;height:82px;border-radius:100%}
+.seatObject.square {width:80px;height:80px}
+.seatObject.fixture {border-style:dashed;background:#f5ecd9;color:#68502c;border-color:#bda981}
+.seatObject[aria-pressed=true],.seatGuests button[aria-pressed=true] {outline:2px solid var(--green);outline-offset:2px}
+.seatObject small,.seatGuests small {font-size:.72rem}
+.seatWorkspace aside {min-width:0;display:flex;flex-direction:column;gap:8px}
+.seatGuests {display:grid;align-content:start;gap:5px;max-height:55vh;overflow:auto;padding:3px}
+.seatGuests button {display:flex;justify-content:flex-start;align-items:center;gap:5px;text-align:left;cursor:grab}
+.seatGuests small {display:block;color:#53675a}
+.seatSelection {align-items:center;font-size:.85rem}.seatSelection span {flex:1}
+@media(max-width:720px){.seatWorkspace{grid-template-columns:1fr}.seatWorkspace aside{grid-row:1}.seatGuests{max-height:160px}.seatScroll{max-height:55vh}}

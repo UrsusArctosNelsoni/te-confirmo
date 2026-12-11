@@ -1,3 +1,4 @@
+import {tables,assignParty} from "./seating.js";
 import Choice from "./Choice.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -6,7 +7,7 @@ import { db } from "./store.js";
 import { plan } from "./schedule.js";
 import "./guest-table.css";
 
-const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"]];
+const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["table","Mesa"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"]];
 const labels = { queued:"Programada", processing:"En proceso", accepted:"Enviada", sent:"Enviada", delivered:"Entregada", read:"Leída", failed:"Falló", uncertain:"Verificar envío", skipped:"Omitida", demo:"Envío simulado" };
 const blank = { given:"",family:"",phone:"",seats:"1" };
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -46,9 +47,13 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     if (free <= 0) return false;
     free--; reserved.add(g.phone); return true;
   });
+  const tableList=tables(w);
+  async function seat(guest,id) {
+    try {setBusy(true);await save(assignParty(w,guest.id,id));} catch(e){notify(e.message);} finally{setBusy(false);}
+  }
   const rows = w.guests.map(g => {
     const parts = g.firstName ? g : splitName(g.name || "");
-    return { ...g, original:g, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
+    return { ...g, original:g, table:tableList.find(t=>t.id===g.tableId)?.number, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
       family:[parts.firstSurname,parts.secondSurname].filter(Boolean).join(" "),
       delivery:states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
   }).filter(g => (!rsvp || rsvp === g.status) && (!delivery || delivery === g.delivery) &&
@@ -117,12 +122,12 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
         {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</Choice></td>
-      <td>Sin enviar</td><td>Pendiente</td><td>0</td>
+      <td>Sin asignar</td><td>Sin enviar</td><td>Pendiente</td><td>0</td>
       <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
-    </tr>{error && <tr className="guestDraft"><td colSpan={8}><strong role="alert">{error}</strong></td></tr>}</>}
+    </tr>{error && <tr className="guestDraft"><td colSpan={9}><strong role="alert">{error}</strong></td></tr>}</>}
     {rows.map(g=><tr key={g.id}>{columns.map(([key])=><td key={key} className={key==="phone"?"guestPhone":undefined}>
-      {key==="status" ? <span className={"state "+g.status}>{g.status}</span>
+      {key==="table" ? <Choice aria-label={"Mesa de "+g.name} disabled={busy} value={g.tableId || ""} onChange={e=>seat(g,e.target.value)}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</Choice> : key==="status" ? <span className={"state "+g.status}>{g.status}</span>
         : key==="given" ? <button type="button" className="guestName" aria-label={"Revisar a "+g.name} onClick={()=>edit(g.original)}>{g.given}</button>
         : key==="phone" ? displayPhone(g.phone) : g[key] || (g[key]===0 ? 0:"—")}
       </td>)}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
