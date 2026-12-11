@@ -334,7 +334,7 @@ export default function Gallery({ w, save, user, Dialog }) {
       aria-label={(current ? "Favorita: " : "Marcar como favorita: ") + name}
       title={index === activeIndex ? "La plantilla seleccionada siempre es favorita" : locked ? "Quita otra favorita para agregar esta" : current ? "Quitar de favoritas" : "Agregar a favoritas"}
       onClick={() => save({...w, templateFavorites:{...w.templateFavorites,[stage]:current ? starred.filter(i=>i!==index) : [...starred,index]}})}>
-      <Star size={18} fill={current ? "currentColor" : "none"}/>
+      <Star size={22} fill={current ? "currentColor" : "none"}/>
     </button>;
   }
   return (
@@ -391,10 +391,13 @@ export default function Gallery({ w, save, user, Dialog }) {
           const m = mediaFor(w, index);
           return (
             <article key={index}>
-              <TemplateArtwork w={w} media={m} index={index}/>
+              <div className="templateCover">
+                <TemplateArtwork w={w} media={m} index={index}/>
+                {star(index,name)}
+              </div>
               <div className="templateInfo">
                 <div className="templateHeading">
-                  <h3>{name}</h3>{star(index,name)}
+                  <h3>{name}</h3>
                   {w.design === index && (
                     <small>
                       <Check size={14} /> <span>En uso</span>
