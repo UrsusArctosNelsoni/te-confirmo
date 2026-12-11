@@ -107,7 +107,7 @@ export function stageMessage(w, g, stage, index = selection(w, stage)) {
     cierre: w.deadline, ubicacion: [w.venue, w.link].filter(Boolean).join(" · "),
     confirmados: seatLabel(g.confirmed) };
   const values = [];
-  const body = (index === customIndex ? template : eventCopy(w,template)).replace(/\{(\w+)\}/g, (_, key) => {
+  const body = (index === customIndex ? template : (w.templateText?.[stage]?.[index] ?? eventCopy(w,template))).replace(/\{(\w+)\}/g, (_, key) => {
     if (!Object.hasOwn(fields, key)) return "{" + key + "}";
     values.push(fields[key]);
     return fields[key];

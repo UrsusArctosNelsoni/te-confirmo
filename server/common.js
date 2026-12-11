@@ -30,8 +30,7 @@ export function checked(result) {
   return result.data;
 }
 export { plan } from "../src/schedule.js";
-function approvedCustom(w, stage, media = "none") {
-  const text = w.customMessages?.[stage];
+function approvedCustom(w, stage, media = "none", text = w.customMessages?.[stage]) {
   if (customError(stage, text)) throw Error("Revisa el texto personalizado.");
   const entries = JSON.parse(process.env.META_CUSTOM_TEMPLATES || "[]");
   return entries.find(entry => entry.stage === stage && entry.text === text && entry.media === media)?.name;
@@ -52,6 +51,7 @@ export function payload(w, g, kind) {
       typeof variants === "string" && media.kind === "none"
         ? variants
         : variants?.[media.kind];
+    if (w.templateText?.invite?.[w.design]) name = approvedCustom(w, "invite", media.kind, invitationText(w));
     if (w.design === customIndex) name = approvedCustom(w, "invite", media.kind);
     if (
       !templates[w.design] ||
@@ -90,12 +90,13 @@ export function payload(w, g, kind) {
     values.push(details(w));
   } else {
     const directions = kind === "directions";
-    const second = kind === "reminder2" && (w.messageStyles?.followup2 !== undefined || w.flowVariants?.followup2 === undefined && !!process.env.META_FOLLOWUP2_TEMPLATES);
+    const second = kind === "reminder2" && (w.templateText?.followup2?.[slotIndex(w,"followup2")] || w.messageStyles?.followup2 !== undefined || w.flowVariants?.followup2 === undefined && !!process.env.META_FOLLOWUP2_TEMPLATES);
     const stage = directions ? "reminder" : second ? "followup2" : "followup";
     const index = slotIndex(w, directions ? "reminder" : kind.replace("reminder","followup"));
     const configured = second ? (generalEvent ? process.env.META_GENERAL_FOLLOWUP2_TEMPLATES : process.env.META_FOLLOWUP2_TEMPLATES) : generalEvent ? (directions ? process.env.META_GENERAL_REMINDER_TEMPLATES : process.env.META_GENERAL_FOLLOWUP_TEMPLATES) : directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
     const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
     name = JSON.parse(configured || "[]")[index] || (!second && !generalEvent && index === 0 ? legacy : undefined);
+    if (w.templateText?.[stage]?.[index]) name = approvedCustom(w, stage, "none", w.templateText[stage][index]);
     if (index === customIndex) name = approvedCustom(w, stage);
     values = stageMessage(w, g, stage, index).values;
   }

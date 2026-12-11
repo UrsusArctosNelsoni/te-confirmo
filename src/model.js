@@ -66,7 +66,7 @@ export function eventCopy(w,text) {
     .replace(/(?:la boda de|el enlace de|la celebración de|El enlace de|La boda de) \{pareja\}/g,"{pareja}")
     .replaceAll("al enlace de {pareja}","a {pareja}").replaceAll("Boda de {pareja}","{pareja}").replaceAll("la boda","el evento");
 }
-export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : eventCopy(w,templates[w.design][1]);
+export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : (w.templateText?.invite?.[w.design] ?? eventCopy(w,templates[w.design][1]));
 export const question = "¿Confirmas tu asistencia?";
 export const details = (w) =>
   [
@@ -90,13 +90,12 @@ export function weddingAttachment(w) {
   return { kind: "none", url: "" };
 }
 export function mediaFor(w, design = w.design) {
-  if (w.templateMedia?.[design]) return w.templateMedia[design];
   const shared = w.sharedInvitation;
   if (shared?.kind === "document") return shared;
-  if (shared?.kind === "image" && shared.urls?.[design % 3]) {
-    return { kind: "image", url: shared.urls[design % 3], name: shared.name, composed: true };
+  if (shared?.kind === "image" && (shared.url || shared.urls?.[shared.variant ?? 0])) {
+    return { kind: "image", url: shared.url || shared.urls[shared.variant ?? 0], name: shared.name, composed: true };
   }
-  return weddingAttachment(w);
+  return w.templateMedia?.[design] || weddingAttachment(w);
 }
 export const uid = () => crypto.randomUUID();
 export function capacity(n) {

@@ -1,1 +1,7 @@
 .tcChoiceGroup{min-width:0;border:0;margin:0 0 18px;padding:0}.tcChoiceGroup legend{margin-bottom:8px;font-weight:650}.tcChoiceGroup>div{display:flex;flex-wrap:wrap;gap:6px}.tcChoiceGroup button{padding:8px 12px;border-radius:10px}.tcChoiceGroup button[aria-pressed=true]{background:#e4eee2;border-color:#64846c;color:#204736}.tcRecipientChoices{max-height:148px;overflow:auto;padding:3px}.templateEditor>div:first-child{min-width:0}
+
+.fixedCopy { border:0; padding:0; margin:0 0 18px; min-width:0; }
+.fixedCopy legend { font-weight:650; margin-bottom:6px; }
+.fixedCopy > div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:8px; }
+.fixedCopy input { width:auto; max-width:100%; min-width:0; padding:6px; font:inherit; }
+.fixedCopy span { border-radius:6px; background:#e4eee2; color:#204736; padding:4px 7px; }

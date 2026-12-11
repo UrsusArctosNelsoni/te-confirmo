@@ -31,7 +31,7 @@ export default function InvitationUpload({ w, user, save, Dialog, close }) {
   const [source, setSource] = useState(previous?.source || "");
   const [image, setImage] = useState(null), [pdf, setPdf] = useState(null);
   const [crop, setCrop] = useState(previous?.crop || initialCrop);
-  const [variant, setVariant] = useState((w.design || 0) % 3);
+  const [variant, setVariant] = useState(previous?.variant ?? 0);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const preview = useRef(null), generation = useRef(0), saveLock = useRef(false), drag = useRef(null);
   const date = dateLabel(w.date);
@@ -91,11 +91,8 @@ export default function InvitationUpload({ w, user, save, Dialog, close }) {
         sharedInvitation = { kind:"document", name:pdf.name, url:await fileUrl(pdf,user,w.id,"pdf") };
       } else {
         const canvas = document.createElement("canvas");
-        const urls = [];
-        for (let i = 0; i < 3; i++) {
-          drawInvitation(canvas,image,crop,i,w.couple,date);
-          urls.push(await fileUrl(await jpeg(canvas),user,w.id,"jpg"));
-        }
+        drawInvitation(canvas,image,crop,variant,w.couple,date);
+        const url = await fileUrl(await jpeg(canvas),user,w.id,"jpg");
         let original = source;
         if (source !== previous?.source) {
           const ratio = Math.min(1, 2160 / Math.max(image.naturalWidth, image.naturalHeight));
@@ -107,7 +104,7 @@ export default function InvitationUpload({ w, user, save, Dialog, close }) {
           ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
           original = await fileUrl(await jpeg(canvas),user,w.id,"jpg");
         }
-        sharedInvitation = { kind:"image", name:"Invitación.jpg", source:original, crop, urls };
+        sharedInvitation = { kind:"image", name:"Invitación.jpg", source:original, crop, variant, url };
       }
       if (await save({...w, sharedInvitation, templateMedia:{}})) close();
       else setError("No se guardó el archivo. Prueba con una foto más pequeña.");
@@ -121,7 +118,7 @@ export default function InvitationUpload({ w, user, save, Dialog, close }) {
       {pdf ? <p>{pdf.name}</p> : image ? <>
         <canvas ref={preview} onPointerDown={startDrag} onPointerMove={moveDrag}
           onLostPointerCapture={()=>{drag.current=null;}} aria-label="Vista previa del recorte con nombre del evento y fecha" />
-        <div className="tcChoiceGroup"><small>Vista previa por diseño</small><div>{["Clásico","Recuadro","A la derecha"].map((v,i)=><button type="button" key={v} aria-pressed={variant===i} onClick={()=>setVariant(i)}>{v}</button>)}</div></div>
+        <div className="tcChoiceGroup"><small>Estilo para todas las invitaciones</small><div>{["Clásico","Recuadro","A la derecha"].map((v,i)=><button type="button" key={v} aria-pressed={variant===i} onClick={()=>setVariant(i)}>{v}</button>)}</div></div>
         <label>Zoom
           <input type="range" min="1" max="3" step=".01" value={crop.zoom}
             onChange={e=>setCrop({...crop,zoom:Number(e.target.value)})}/>
