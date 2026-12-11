@@ -15,3 +15,5 @@
 .floorColumns{flex:1;min-height:0;height:auto}
 .floorCaption{justify-content:flex-start;gap:10px}.floorCaption strong{margin-right:auto}
 @media(max-width:760px){.floorColumns{grid-template-rows:minmax(0,2fr) minmax(0,1fr)}.floorPaper{height:auto;min-height:0}.floorStudio aside{max-height:none}.floorStudio>header,.floorConfig{padding:7px}}
+
+.floorItem{cursor:grab}.floorItem:active{cursor:grabbing}.floorItem.blocked :is(.fixtureGlyph,.tableGlyph)>:is(rect,ellipse,path){stroke:#a94330;stroke-dasharray:4 2}
