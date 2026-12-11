@@ -35,13 +35,6 @@ dialog[open]:has(.fbTrialControls) {
 }
 dialog:has(.fbTrialControls) .dialogHead { margin:0; }
 dialog:has(.fbTrialControls) .dialogHead h2 { font-size:clamp(20px,4vh,28px); }
-dialog:has(.fbTrialControls) .tcPreview {
-  align-self:center; width:min(100%,276px); height:100%; max-height:555px;
-  aspect-ratio:auto; margin:0 auto; padding:7px; border-radius:28px;
-}
-dialog:has(.fbTrialControls) .tcPreviewScreen { width:100%; height:100%; aspect-ratio:auto; border-radius:21px; }
-dialog:has(.fbTrialControls) .tcPreview .bubble { font-size:12px; padding:7px; }
-dialog:has(.fbTrialControls) .tcPreviewContact { padding:4px 8px; }
 dialog:has(.fbTrialControls) .fbTrialControls { margin:0; gap:4px; }
 dialog:has(.fbTrialControls) .fbTrialControls p { margin:0; }
 dialog:has(.fbTrialControls) .fbTrialControls button { font-size:.82rem; padding:6px 10px; }
@@ -53,10 +46,30 @@ dialog:has(.fbTrialControls) .fbTrialControls button { font-size:.82rem; padding
 .tcTextComposer input { min-width:0; flex:1; border-radius:18px; background:white; padding:5px 8px; font:inherit; }
 .tcTextComposer button { flex:none; background:#177659; border:0; border-radius:50%; color:white; padding:5px 8px; }
 dialog[open]:has(.fbTrialControls) { max-height:90dvh; height:min(580px,90dvh); margin:auto; overflow:hidden; }
-dialog:has(.fbTrialControls) .tcPreview { width:min(100%,245px,38dvh); min-height:0; max-height:455px; }
 dialog:has(.fbTrialControls) .fbTrialControls { flex-shrink:0; }
 @media(max-height:550px) and (min-width:600px) {
   dialog[open]:has(.fbTrialControls) { grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr); }
   dialog:has(.fbTrialControls) .dialogHead { grid-column:span 2; }
   dialog:has(.fbTrialControls) .fbTrialControls { align-self:center; }
 }
+
+/* Size the handset from the space between the dialog header and controls. */
+dialog:has(.fbTrialControls) .tcPhoneSlot {
+  container-type:size; min-height:0; min-width:0; display:grid; place-items:center;
+}
+dialog:has(.fbTrialControls) .tcPreview {
+  width:min(100cqw, calc(100cqh * 70.6 / 146.6), 290px);
+  height:auto; margin:0; border-radius:12% / 5.8%;
+}
+.tcPreviewScreen { container-type:inline-size; }
+.tcPreview .bubble, .tcPreview .replyTrial, .tcPreview .tcAnswer,
+.tcPreview .bubble p, .tcPreview .replyKeys button, .tcPreview .tcTextComposer input {
+  /* 16 logical pixels on the established 393-point screen. */
+  font-size:4.071cqw; line-height:1.32;
+}
+.tcPreview .bubble,.tcPreview .replyTrial { max-width:91%; padding:1.7cqw 2.1cqw; }
+.tcPreview .bubble p { margin:.28em 0; }
+.tcPreview .replyKeys { margin:1.5cqw 0 0; }
+.tcPreview .replyKeys button { padding:1.6cqw .5cqw; white-space:nowrap; min-width:0; }
+.tcPreview .tcPreviewFlow { padding:2.3cqw; }
+.tcPreview .tcPreviewDay,.tcPreview .bubble>span { font-size:2.8cqw; }

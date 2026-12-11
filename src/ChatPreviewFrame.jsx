@@ -18,11 +18,11 @@ export default function ChatPreviewFrame({ children, scrollKey, composer, day=pr
   useEffect(() => {
     if (scrollKey && messages.current) messages.current.scrollTop = messages.current.scrollHeight;
   }, [scrollKey]);
-  return <section className="tcPreview" aria-label="Vista previa de WhatsApp en iPhone">
+  return <div className="tcPhoneSlot"><section className="tcPreview" aria-label="Vista previa de WhatsApp en iPhone">
     <div className="tcPreviewScreen"><div className="tcPreviewStatus" aria-hidden="true">9:41 <i/><span><Signal/><Wifi/><BatteryFull/></span></div>
     <div className="tcPreviewContact"><ChevronLeft aria-hidden="true"/><b><Flower2 size={21}/></b><strong>Te Confirmo<small>Cuenta de empresa</small></strong></div>
     <div className="tcPreviewFlow" ref={messages}>{day!=null && <div className="tcPreviewDay">{dayLabel(day)}</div>}{children}</div>
     {composer || <div className="tcPreviewComposer" aria-hidden="true"><Plus size={18}/><i/><Mic size={17}/></div>}<div className="tcPreviewHome" aria-hidden="true"/>
     </div>
-  </section>;
+  </section></div>;
 }
