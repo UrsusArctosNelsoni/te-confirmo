@@ -40,7 +40,7 @@ export const templates = [
     "{nombre}, guarda la fecha. {pareja} celebran su boda el {fecha} y han reservado {lugares} para tu invitación.",
   ],
   ["Sobremesa", "Hola, {nombre}. Hay {lugares} en nuestra mesa para celebrar la boda de {pareja} el {fecha}. ¡Ojalá puedas acompañarnos!"],
-  ["Personalizada", ""],
+  ["En buena compañía", "{nombre}, el {fecha} celebraremos con {pareja}. Apartamos {lugares} para ti. ¿Nos acompañas?"],
 ];
 export const customIndex = 11;
 export const guestFields = ["apellidos","telefono","correo","lugares","confirmados","respuesta","alimentacion","transporte"];
@@ -82,7 +82,15 @@ export function eventCopy(w,text) {
     .replace(/(?:la boda de|el enlace de|la celebración de|El enlace de|La boda de) \{pareja\}/g,"{pareja}")
     .replaceAll("al enlace de {pareja}","a {pareja}").replaceAll("Boda de {pareja}","{pareja}").replaceAll("la boda","el evento");
 }
-export const invitationText = (w) => w.design === customIndex ? w.customMessages?.invite || "" : (w.templateText?.invite?.[w.design] ?? eventCopy(w,templates[w.design][1]));
+export function templateOverride(w, stage, index) {
+  const edited = w.templateText?.[stage]?.[index];
+  if (edited !== undefined) return edited;
+  if (index !== customIndex) return undefined;
+  const legacy = stage === "followup2" && w.messageStyles?.followup2 === undefined && w.flowVariants?.followup2 === customIndex
+    ? w.customMessages?.followup2 ?? w.customMessages?.followup : w.customMessages?.[stage];
+  return legacy || undefined;
+}
+export const invitationText = w => templateOverride(w, "invite", w.design) ?? eventCopy(w,templates[w.design][1]);
 export const question = "¿Confirmas tu asistencia?";
 export const details = (w) =>
   [

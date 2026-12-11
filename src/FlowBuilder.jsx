@@ -1,8 +1,8 @@
 import Choice from "./Choice.jsx";
 import React,{useState} from "react";
 import {ArrowDown,CheckCheck,GitBranch,GripVertical} from "lucide-react";
-import {templates,invite,details,question,mediaFor,customIndex,customError} from "./model.js";
-import {stages,stageMessage,favorites,customCopy,selectTemplate} from "./journey.js";
+import {templates,invite,details,question,mediaFor} from "./model.js";
+import {stages,stageMessage,favorites,selectTemplate} from "./journey.js";
 import {flowSettings,slotStage,slotIndex,scenario} from "./flow.js";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import "./flow-builder.css";
@@ -28,8 +28,7 @@ export default function FlowBuilder({w,save,demo}) {
   function title(id){return id==="count"?"Pregunta de lugares":id.startsWith("followup") ? "Seguimiento "+id.slice(8) : stages[slotStage(id)].label;}
   function patch(value){change(old=>({...old,...value}));note("");}
   function assign(id,src,index){
-    if(!favorites(draft,src).includes(index) || slotStage(id)!==src || !Number.isInteger(index) || index<0 || index>customIndex) return;
-    if(index===customIndex && customError(src,customCopy(w,src))){note("Completa la plantilla personalizada en Plantillas.");return;}
+    if(!favorites(draft,src).includes(index) || slotStage(id)!==src || !Number.isInteger(index) || index<0 || index>=templates.length) return;
     if(id==="followup3") patch({flowVariants:{...draft.flowVariants,[id]:index}});
     else {
       const next=selectTemplate(draft,src,index);

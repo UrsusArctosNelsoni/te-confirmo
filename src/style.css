@@ -672,6 +672,8 @@ button svg {
   gap: 15px;
 }
 .catalogGrid article {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 13px;
   overflow: hidden;
@@ -701,7 +703,11 @@ button svg {
 .tokenChoices {display: flex; gap: .35rem; flex-wrap: wrap;}
 .tokenChoices button {padding: .25rem .5rem; font-size: .78rem;}
 .bubble, .templateInfo blockquote {white-space: pre-line; overflow-wrap: anywhere;}
+.templateActions { margin-top: auto; }
 .templateInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 15px;
 }
 .templateInfo h3 {

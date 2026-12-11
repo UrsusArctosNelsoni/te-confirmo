@@ -1,4 +1,4 @@
-import { eventCopy, customIndex, messageFields } from "./model.js";
+import { eventCopy, customIndex, messageFields, templateOverride } from "./model.js";
 
 export const stages = {
   invite: { label: "Invitación", audience: "Primer contacto con cada invitado." },
@@ -14,7 +14,7 @@ export const stages = {
     ["De viaje", "Hola, {nombre}. Si ya tienes tus planes para la boda de {pareja}, cuéntanos cuántos de tus {cupo} lugares ocuparás antes del {cierre}."],
     ["Breve", "{nombre}, ¿nos acompañas a celebrar con {pareja}? Lugares reservados: {cupo}. Fecha límite: {cierre}."],
     ["Con cariño", "Queremos saber si nos acompañarás, {nombre}. Para la boda de {pareja} guardamos {cupo} lugares. Con cariño, esperamos tu respuesta antes del {cierre}."],
-    ["Personalizada", ""],
+    ["Saber de ti","Hola, {nombre}. ¿Ya sabes si podrás acompañarnos en la celebración de {pareja}? Tu respuesta nos ayuda a preparar todo."],
   ] },
   followup2: { label: "Seguimiento 2", audience: "Segundo contacto con quienes siguen sin responder.", options: [
     ["Antes del cierre","Hola, {nombre}. Estamos por cerrar la lista de {pareja}. ¿Contamos contigo? Responde antes del {cierre}."],
@@ -28,7 +28,7 @@ export const stages = {
     ["Planes de viaje","Hola, {nombre}. ¿Pudiste definir tus planes? Cuéntanos si te veremos en {pareja}."],
     ["Respuesta rápida","{nombre}, falta tu respuesta para {pareja}. Puedes confirmar o declinar aquí."],
     ["Con cariño","{nombre}, nos encantará verte. Si tus planes cambiaron, avísanos antes del {cierre}."],
-    ["Personalizada",""],
+    ["Cerramos la lista","{nombre}, todavía puedes confirmar antes del {cierre}. ¿Reservamos tus lugares para celebrar con {pareja}?"],
   ] },
   reminder: { label: "Recordatorio", audience: "Indicaciones para quienes confirmaron, diez días antes de la boda o al confirmar después.", options: [
     ["Cómo llegar", "¡Nos vemos pronto, {nombre}! Para la boda de {pareja}, te compartimos cómo llegar: {ubicacion}."],
@@ -42,7 +42,7 @@ export const stages = {
     ["De parte de la pareja", "{nombre}, ¡qué gusto que vendrás! Con cariño, {pareja}. Aquí encontrarás el lugar de la celebración: {ubicacion}."],
     ["En tu agenda", "{nombre}, agrega a tu agenda el lugar de la boda de {pareja}: {ubicacion}."],
     ["Breve", "{nombre}, un recordatorio para la boda de {pareja}. Destino: {ubicacion}. ¡Hasta pronto!"],
-    ["Personalizada", ""],
+    ["Destino a mano","{nombre}, te esperamos para celebrar con {pareja}. Guarda este punto de llegada para el día del evento: {ubicacion}."],
   ] },
   eventDetails: { label: "Detalles del evento", audience: "Complemento opcional para confirmados, un día antes del evento.", options: [
     ["Ruta de llegada","Hola, {nombre}. Te compartimos cómo llegar a {pareja}."],
@@ -56,7 +56,7 @@ export const stages = {
     ["Para el camino","Buen viaje, {nombre}. Te dejamos los detalles para llegar a {pareja}."],
     ["En tu agenda","{nombre}, guarda la información práctica de {pareja} en tu agenda."],
     ["Hasta pronto","¡Ya falta poco, {nombre}! Aquí tienes los últimos detalles de {pareja}."],
-    ["Personalizada",""],
+    ["Antes de llegar","{nombre}, te compartimos los últimos detalles de acceso para {pareja}. Tenlos a mano durante el trayecto."],
   ] },
   thanks: { label: "Agradecimiento", audience: "Respuesta automática al confirmar el número de lugares.", options: [
     ["Cálido", "¡Gracias por confirmar, {nombre}! Nos hace mucha ilusión que nos acompañes en la boda de {pareja}. Registramos {confirmados}."],
@@ -70,7 +70,7 @@ export const stages = {
     ["Día especial", "{nombre}, gracias por compartir este día especial con {pareja}. En tu invitación figuran {confirmados}."],
     ["Una alegría", "¡Qué alegría, {nombre}! La boda de {pareja} contará con tu presencia. Anotamos {confirmados}."],
     ["Lista confirmada", "Hola, {nombre}. Ya actualizamos la lista de {pareja} con tu respuesta: {confirmados}. ¡Gracias!"],
-    ["Personalizada", ""],
+    ["Contamos contigo","¡Qué gusto, {nombre}! Anotamos {confirmados} para la celebración de {pareja}. Gracias por avisarnos."],
   ] },
 };
 export function selection(w, stage) {
@@ -90,22 +90,16 @@ export function selectTemplate(w, stage, index) {
   return {
     ...w,
     ...(stage === "invite" ? { design: index } : { messageStyles: { ...w.messageStyles, [stage]: index } }),
-    ...(stage === "followup2" && index === customIndex && { customMessages: { ...w.customMessages, followup2: customCopy(w, stage) } }),
+    ...(stage === "followup2" && index === customIndex && { customMessages: { ...w.customMessages, followup2: templateOverride(w, stage, index) } }),
     templateFavorites: { ...w.templateFavorites, [stage]: [...new Set([index, ...kept])].slice(0, 3) }
   };
 }
-export function customCopy(w, stage) {
-  if (stage === "followup2" && w.messageStyles?.followup2 === undefined && w.flowVariants?.followup2 === customIndex) {
-    return w.customMessages?.followup2 ?? w.customMessages?.followup ?? "";
-  }
-  return w.customMessages?.[stage] || "";
-}
 export function stageMessage(w, g, stage, index = selection(w, stage)) {
-  const template = index === customIndex ? customCopy(w, stage) : stages[stage]?.options?.[index]?.[1];
+  const template = stages[stage]?.options?.[index]?.[1];
   if (template === undefined) throw Error("Plantilla inválida.");
   const fields = messageFields(w, g, stage);
   const values = [];
-  const body = (index === customIndex ? template : (w.templateText?.[stage]?.[index] ?? eventCopy(w,template))).replace(/\{(\w+)\}/g, (_, key) => {
+  const body = (templateOverride(w,stage,index) ?? eventCopy(w,template)).replace(/\{(\w+)\}/g, (_, key) => {
     if (!Object.hasOwn(fields, key)) return "{" + key + "}";
     values.push(fields[key]);
     return fields[key];

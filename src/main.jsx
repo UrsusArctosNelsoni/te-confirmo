@@ -24,7 +24,6 @@ import {
 import {
   templates,
   weddingAttachment,
-  customIndex,
   uid,
   capacity,
   dateLabel,
@@ -621,7 +620,7 @@ function Messages({ w, save, cloud, notify }) {
           Plantilla de invitación
           <Choice value={design} onChange={(e) => D(+e.target.value)}>
             {templates.map(([s], i) => (
-              <option key={s} value={i} disabled={i === customIndex && !w.customMessages?.invite}>
+              <option key={s} value={i}>
                 {s}
               </option>
             ))}

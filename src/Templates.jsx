@@ -12,8 +12,8 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, question, details, invite, mediaFor, customIndex, customError, eventCopy, dateLabel } from "./model.js";
-import { stages, selection, stageMessage, favorites, customCopy, selectTemplate } from "./journey.js";
+import { templates, question, details, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
+import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
 const styles = [
@@ -28,7 +28,7 @@ const styles = [
   "Festivas",
   "Modernas",
   "Cercanas",
-  "Personalizadas",
+  "Cercanas",
 ];
 const samplePdf = "/samples/invitacion-maria-andres.pdf";
 const samplePdfUrl = () => new URL(samplePdf, window.location.origin).href;
@@ -117,11 +117,10 @@ function TemplateArtwork({ w, media, index }) {
 
 function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isInvite = stage === "invite";
-  const custom = index === customIndex;
-  const standard = custom ? "" : eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
-  const [copy, setCopy] = useState(() => custom ? customCopy(w, stage) : w.templateText?.[stage]?.[index] ?? standard);
+  const standard = eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
+  const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
   const stageText = { ...w.templateText?.[stage] };
-  if (!custom && copy !== standard) stageText[index] = copy;
+  if (copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
   else delete stageText[index];
   const [initialMedia] = useState(() => mediaFor(w, index));
   const [media, setMedia] = useState(initialMedia),
@@ -137,8 +136,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     ...(isInvite ? w : selectTemplate(w, stage, index)),
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
-    ...(!custom && {templateText: {...w.templateText, [stage]:stageText}}),
-    ...(custom && { customMessages: { ...w.customMessages, [stage]: copy.trim() } }),
+    templateText: {...w.templateText, [stage]:stageText},
   };
   async function upload(file) {
     if (!file) return;
@@ -198,11 +196,10 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     local ||
     /^https:\/\/[^\s/]+(?:\/|$)/i.test(media.url);
   return (
-    <Dialog title={custom ? stages[stage].label + " personalizada" : (isInvite ? templates : stages[stage].options)[index][0]} close={close}>
+    <Dialog title={(isInvite ? templates : stages[stage].options)[index][0]} close={close}>
       <div className="templateEditor">
         <div>
           <MessageEditor stage={stage} value={copy} change={setCopy} standard={standard}/>
-          {custom && stage !== "thanks" && <small>Para enviarlo por WhatsApp, esta versión del texto requiere una plantilla aprobada.</small>}
           {isInvite && !w.sharedInvitation && <><fieldset className="tcChoiceGroup"><legend>Contenido de la invitación</legend>
             <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
               aria-pressed={media.kind===kind} onClick={()=>{if(media.kind!==kind){setMedia({kind,url:"",name:""});setError("");}}}>{label}</button>)}</div>
@@ -269,11 +266,11 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       {error && <p role="alert">{error}</p>}
       <button
         className="primary templateApply"
-        disabled={busy || (isInvite && !valid) || (custom && !!customError(stage, copy))}
+        disabled={busy || (isInvite && !valid)}
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(!isInvite && !custom ? {...w,templateText:draft.templateText} : isInvite ? {...draft,design:w.design} : draft)) close();
+            if (await save(isInvite ? {...draft,design:w.design} : {...w,templateText:draft.templateText})) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",
@@ -283,7 +280,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           }
         }}
       >
-        {busy ? "Procesando…" : isInvite || !custom ? "Guardar cambios" : "Usar esta plantilla"}
+        {busy ? "Procesando…" : "Guardar cambios"}
       </button>
     </Dialog>
   );
@@ -302,30 +299,29 @@ export default function Gallery({ w, save, user, Dialog }) {
   const category = stage === "followup2" ? "followup" : stage === "eventDetails" ? "reminder" : stage;
   const stageStyles = {
     invite: styles,
-    followup: ["Cercanas","Clásicas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Modernas","Modernas","Modernas","Cercanas","Personalizadas"],
-    reminder: ["Clásicas","Cercanas","Modernas","Clásicas","Festivas","Modernas","Cercanas","Festivas","Cercanas","Modernas","Modernas","Personalizadas"],
-    thanks: ["Cercanas","Cercanas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Cercanas","Clásicas","Festivas","Modernas","Personalizadas"]
+    followup: ["Cercanas","Clásicas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Modernas","Modernas","Modernas","Cercanas","Cercanas"],
+    reminder: ["Clásicas","Cercanas","Modernas","Clásicas","Festivas","Modernas","Cercanas","Festivas","Cercanas","Modernas","Modernas","Cercanas"],
+    thanks: ["Cercanas","Cercanas","Modernas","Festivas","Cercanas","Festivas","Clásicas","Cercanas","Clásicas","Festivas","Modernas","Cercanas"]
   }[category];
   const matches = templates
     .map(([name, text], index) => ({ name, text, index }))
     .filter(
       (t) =>
         (group === "Todas" || styles[t.index] === group) &&
-        normalized(t.name + " " + (t.index === customIndex ? w.customMessages?.invite || "" : w.templateText?.invite?.[t.index] ?? t.text)).includes(normalized(query.trim())),
+        normalized(t.name + " " + (templateOverride(w, "invite", t.index) ?? t.text)).includes(normalized(query.trim())),
     );
   const example = w.guests[0] || { name: "María José", seats: 2 };
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
-    title, index, body: index === customIndex && !customCopy(w, stage) ? "Escribe tu propio mensaje para esta etapa." : stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+    title, index, body: stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
   })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   const starred = favorites(w, stage);
   const activeIndex = selection(w, stage);
   function cardActions(index, name) {
     const active = index === activeIndex;
     function useTemplate() {
-      if (index === customIndex && customError(stage, customCopy(w, stage))) O(index);
-      else save(selectTemplate(w, stage, index));
+      save(selectTemplate(w, stage, index));
     }
-    return <div className="sectionTop">
+    return <div className="sectionTop templateActions">
       <button type="button" className="templateSelect" disabled={active} onClick={useTemplate}
         aria-label={(active ? "Seleccionada: " : "Usar ") + name}>{active ? "Seleccionada" : "Usar"}</button>
       <button type="button" onClick={() => O(index)} aria-label={"Editar " + name}>Editar</button>
@@ -368,7 +364,7 @@ export default function Gallery({ w, save, user, Dialog }) {
       <p>{stages[stage].audience} {stage==="eventDetails" && "Actívalo en Flujo de mensajes."}</p>
       <small>Favoritas para el flujo: {starred.length} de 3. La seleccionada cuenta como favorita.</small>
       <div className="catalogFilters">
-        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas", "Personalizadas"].map((c) => (
+        {["Todas", "Clásicas", "Cercanas", "Modernas", "Festivas"].map((c) => (
           <button key={c} aria-pressed={group === c} onClick={() => F(c)}>
             {c}{" "}
             <small>
@@ -406,7 +402,7 @@ export default function Gallery({ w, save, user, Dialog }) {
                   )}
                 </div>
                 <p>
-                  {index === customIndex && !w.customMessages?.invite ? "Escribe tu invitación y pruébala con los datos de tus invitados." : invite(
+                  {invite(
                     { ...w, design: index },
                     w.guests[0] || { name: "María José", seats: 2 },
                   )}

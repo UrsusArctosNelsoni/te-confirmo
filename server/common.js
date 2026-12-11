@@ -3,7 +3,7 @@ import { stageMessage } from "../src/journey.js";
 import {
   templates,
   invitationText,
-  customIndex,
+  templateOverride,
   customError,
   details,
   mediaFor,
@@ -46,8 +46,7 @@ export function payload(w, g, kind) {
       typeof variants === "string" && media.kind === "none"
         ? variants
         : variants?.[media.kind];
-    if (w.templateText?.invite?.[w.design]) name = approvedCustom(w, "invite", media.kind, invitationText(w));
-    if (w.design === customIndex) name = approvedCustom(w, "invite", media.kind);
+    if (templateOverride(w,"invite",w.design)) name = approvedCustom(w, "invite", media.kind, invitationText(w));
     if (
       !templates[w.design] ||
       !["none", "image", "document"].includes(media.kind)
@@ -86,8 +85,8 @@ export function payload(w, g, kind) {
     const configured = second ? (generalEvent ? process.env.META_GENERAL_FOLLOWUP2_TEMPLATES : process.env.META_FOLLOWUP2_TEMPLATES) : generalEvent ? (directions ? process.env.META_GENERAL_REMINDER_TEMPLATES : process.env.META_GENERAL_FOLLOWUP_TEMPLATES) : directions ? process.env.META_EVENT_REMINDER_TEMPLATES : process.env.META_FOLLOWUP_TEMPLATES;
     const legacy = directions ? process.env.META_DIRECTIONS_TEMPLATE : process.env.META_REMINDER_TEMPLATE;
     name = JSON.parse(configured || "[]")[index] || (!second && !generalEvent && index === 0 ? legacy : undefined);
-    if (w.templateText?.[stage]?.[index]) name = approvedCustom(w, stage, "none", w.templateText[stage][index]);
-    if (index === customIndex) name = approvedCustom(w, stage);
+    const edited = templateOverride(w, stage, index);
+    if (edited) name = approvedCustom(w, stage, "none", edited);
     values = stageMessage(w, g, stage, index).values;
   }
   if (!name) throw Error("Falta una plantilla aprobada.");
