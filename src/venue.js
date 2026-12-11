@@ -19,6 +19,20 @@ export function size(i){
   if(["Columna","Planta"].includes(i.kind))return [42,42];
   return [106,58];
 }
+export function rotationVector(x,y,degrees){
+  const radians=degrees*Math.PI/180;
+  const cos=Math.cos(radians),sin=Math.sin(radians);
+  return [x*cos-y*sin,x*sin+y*cos];
+}
+
+// x and y locate the top-left of the oriented item's bounding box.
+export function footprint(item){
+  const [w,h]=size(item);
+  if(!item.angle)return [w,h];
+  const [wx,wy]=rotationVector(w,0,item.angle);
+  const [hx,hy]=rotationVector(0,h,item.angle);
+  return [Math.abs(wx)+Math.abs(hx),Math.abs(wy)+Math.abs(hy)];
+}
 // Nominal equipment footprints in metres. Existing items retain their original
 // footprint until a planner explicitly resizes that type.
 const equipment = {
@@ -41,10 +55,10 @@ export function placementError(i, room) {
 
 // Prefer a clear spot when the palette is clicked without a drop position.
 export function hasSpaceForNewItem(i, items) {
-  const [w,h]=size(i);
+  const [w,h]=footprint(i);
   const overlaps=items.some(other=>{
     if(i.id===other.id || (i.kind!=="table" && other.kind!=="table")) return false;
-    const [ow,oh]=size(other);
+    const [ow,oh]=footprint(other);
     const gap=(i.kind==="table"?9:0)+(other.kind==="table"?9:0);
     return i.x < other.x+ow+gap && i.x+w+gap > other.x &&
       i.y < other.y+oh+gap && i.y+h+gap > other.y;
@@ -52,7 +66,7 @@ export function hasSpaceForNewItem(i, items) {
   return !overlaps;
 }
 export function defaultRoom(items){
-  return {shape:"rectangle",width:Math.ceil(Math.max(800,...items.map(i=>i.x+size(i)[0]+20))/unit),depth:Math.ceil(Math.max(600,...items.map(i=>i.y+size(i)[1]+20))/unit),cutWidth:4,cutDepth:4};
+  return {shape:"rectangle",width:Math.ceil(Math.max(800,...items.map(i=>i.x+footprint(i)[0]+20))/unit),depth:Math.ceil(Math.max(600,...items.map(i=>i.y+footprint(i)[1]+20))/unit),cutWidth:4,cutDepth:4};
 }
 export function boundary(r){
   const w=r.width*unit,h=r.depth*unit;
@@ -60,7 +74,7 @@ export function boundary(r){
   return `0,0 ${w},0 ${w},${h} 0,${h}`;
 }
 export function fits(i,r,x=i.x,y=i.y){
-  const [w,h]=size(i), W=r.width*unit,H=r.depth*unit,p=i.kind==="table"?8:0;
+  const [w,h]=footprint(i), W=r.width*unit,H=r.depth*unit,p=i.kind==="table"?8:0;
   return x>=p && y>=p && x+w+p<=W && y+h+p<=H &&
     (r.shape!=="L" || x+w+p<=W-r.cutWidth*unit || y-p>=r.cutDepth*unit);
 }
@@ -71,12 +85,12 @@ export function align(items,r){
     const end=pending.findIndex(i=>i.y>pending[0].y+40);
     const row=pending.splice(0,end<0?pending.length:end).sort((a,b)=>a.x-b.x);
     const y=Math.max(rowBottom+20,Math.round(Math.min(...row.map(i=>i.y))/20)*20);
-    rowBottom=y+Math.max(...row.map(i=>size(i)[1]));
+    rowBottom=y+Math.max(...row.map(i=>footprint(i)[1]));
     let edge=0;
     for(const i of row){
       const x=Math.max(edge+10,Math.round(i.x/20)*20);
       if(!fits(i,r,x,y))throw Error("La fila no cabe alineada. Separa las mesas o amplía el salón.");
-      result.set(i.id,{...i,x,y});edge=x+size(i)[0]+10;
+      result.set(i.id,{...i,x,y});edge=x+footprint(i)[0]+10;
     }
   }
   return items.map(i=>result.get(i.id)||i);
