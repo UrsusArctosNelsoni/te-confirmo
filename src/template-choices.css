@@ -3,5 +3,13 @@
 .fixedCopy { border:0; padding:0; margin:0 0 18px; min-width:0; }
 .fixedCopy legend { font-weight:650; margin-bottom:6px; }
 .fixedCopy > div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:8px; }
-.fixedCopy input { width:auto; max-width:100%; min-width:0; padding:6px; font:inherit; }
-.fixedCopy span { border-radius:6px; background:#e4eee2; color:#204736; padding:4px 7px; }
+.messageSegment { display:grid; min-width:4ch; max-width:100%; }
+.messageSegment::after, .fixedCopy .messageSegment textarea {
+  grid-area:1/1; box-sizing:border-box; padding:6px; border:1px solid transparent;
+  font:inherit; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.messageSegment::after { content:attr(data-text); visibility:hidden; pointer-events:none; }
+.fixedCopy .messageSegment textarea { width:100%; min-width:0; height:100%; min-height:0; resize:none; overflow:hidden; border-color:var(--line); }
+.fixedCopy .fixedToken { background:#e4eee2; color:#204736; padding:4px 7px; border-radius:6px; }
+.fixedCopy .fieldPalette { margin:12px 0 6px; }
+.fieldPalette button { padding:4px 7px; cursor:grab; }

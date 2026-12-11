@@ -1,4 +1,4 @@
-import { eventCopy, customIndex, seatLabel } from "./model.js";
+import { eventCopy, customIndex, messageFields } from "./model.js";
 
 export const stages = {
   invite: { label: "Invitación", audience: "Primer contacto con cada invitado." },
@@ -103,9 +103,7 @@ export function customCopy(w, stage) {
 export function stageMessage(w, g, stage, index = selection(w, stage)) {
   const template = index === customIndex ? customCopy(w, stage) : stages[stage]?.options?.[index]?.[1];
   if (template === undefined) throw Error("Plantilla inválida.");
-  const fields = { nombre: g.name, pareja: w.couple, cupo: String(g.seats),
-    cierre: w.deadline, ubicacion: [w.venue, w.link].filter(Boolean).join(" · "),
-    confirmados: seatLabel(g.confirmed) };
+  const fields = messageFields(w, g, stage);
   const values = [];
   const body = (index === customIndex ? template : (w.templateText?.[stage]?.[index] ?? eventCopy(w,template))).replace(/\{(\w+)\}/g, (_, key) => {
     if (!Object.hasOwn(fields, key)) return "{" + key + "}";

@@ -1,4 +1,5 @@
 import "./template-choices.css";
+import MessageEditor from "./MessageEditor.jsx";
 import InvitationUpload from "./InvitationUpload.jsx";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
@@ -11,7 +12,7 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, question, details, invite, mediaFor, customIndex, customFields, customError, eventCopy, dateLabel } from "./model.js";
+import { templates, question, details, invite, mediaFor, customIndex, customError, eventCopy, dateLabel } from "./model.js";
 import { stages, selection, stageMessage, favorites, customCopy, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
@@ -114,35 +115,11 @@ function TemplateArtwork({ w, media, index }) {
   </div>;
 }
 
-function CustomCopy({ stage, value, change }) {
-  const ref = React.useRef(null);
-  const error = customError(stage, value);
-  function insert(field) {
-    const box = ref.current, token = "{" + field + "}";
-    const start = box.selectionStart, end = box.selectionEnd;
-    const next = value.slice(0, start) + token + value.slice(end);
-    if (next.length > 800) return;
-    change(next);
-    requestAnimationFrame(() => { box.focus(); box.setSelectionRange(start + token.length, start + token.length); });
-  }
-  return <div className="customCopy"><label>Tu mensaje
-    <textarea ref={ref} rows={5} maxLength={800} value={value}
-      onChange={e => change(e.target.value)} placeholder="Escribe con tus propias palabras…"/>
-    </label>
-    <div className="tokenChoices">{customFields[stage].map(field => <button type="button"
-      key={field} aria-label={"Insertar " + field} onClick={() => insert(field)}>{"{" + field + "}"}</button>)}</div>
-    <small>{value.length}/800 · Los campos se completan para cada invitado.</small>
-    {value && error && <p role="alert">{error}</p>}
-    {stage !== "thanks" && <small>Para enviarlo por WhatsApp, esta versión del texto requiere una plantilla aprobada.</small>}
-  </div>;
-}
-
 function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isInvite = stage === "invite";
   const custom = index === customIndex;
   const standard = custom ? "" : eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
   const [copy, setCopy] = useState(() => custom ? customCopy(w, stage) : w.templateText?.[stage]?.[index] ?? standard);
-  const parts = copy.split(/(\{\w+\})/);
   const stageText = { ...w.templateText?.[stage] };
   if (!custom && copy !== standard) stageText[index] = copy;
   else delete stageText[index];
@@ -224,19 +201,8 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     <Dialog title={custom ? stages[stage].label + " personalizada" : (isInvite ? templates : stages[stage].options)[index][0]} close={close}>
       <div className="templateEditor">
         <div>
-          {custom ? <CustomCopy stage={stage} value={copy} change={setCopy}/> :
-            <fieldset className="fixedCopy"><legend>Texto del mensaje</legend>
-              <small>Edita las palabras entre los campos. Cada invitado verá sus propios datos.</small>
-              <div>{parts.map((part,i)=>i % 2 ? <span key={i}>{part}</span> :
-                <input key={i} aria-label={"Texto del mensaje, parte "+(i/2+1)} value={part}
-                  size={Math.max(4,Math.min(44,part.length+1))}
-                  onChange={e=>{
-                    const text=e.target.value;
-                    if (/[{}]/.test(text)) {setError("Las llaves están reservadas para los campos automáticos.");return;}
-                    const next=parts.map((value,n)=>n===i?text:value).join("");
-                    if(next.length<=800){setCopy(next);setError("");}
-                  }}/>)}</div>
-            </fieldset>}
+          <MessageEditor stage={stage} value={copy} change={setCopy} standard={standard}/>
+          {custom && stage !== "thanks" && <small>Para enviarlo por WhatsApp, esta versión del texto requiere una plantilla aprobada.</small>}
           {isInvite && !w.sharedInvitation && <><fieldset className="tcChoiceGroup"><legend>Contenido de la invitación</legend>
             <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
               aria-pressed={media.kind===kind} onClick={()=>{if(media.kind!==kind){setMedia({kind,url:"",name:""});setError("");}}}>{label}</button>)}</div>

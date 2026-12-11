@@ -7,8 +7,7 @@ import {
   customError,
   details,
   mediaFor,
-  seatLabel,
-  greetingName,
+  messageFields,
 } from "../src/model.js";
 import { createClient } from "@supabase/supabase-js";
 export const admin = () =>
@@ -38,10 +37,6 @@ function approvedCustom(w, stage, media = "none", text = w.customMessages?.[stag
 export function payload(w, g, kind) {
   const generalEvent = w.eventType && w.eventType !== "Boda";
   const names = JSON.parse((generalEvent ? process.env.META_GENERAL_INVITE_TEMPLATES : process.env.META_TEMPLATE_NAMES) || "[]");
-  const when = new Intl.DateTimeFormat("es-MX", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(new Date(w.date + "T12:00Z"));
   let name, values;
   const extras = [];
   if (kind === "invite") {
@@ -77,12 +72,7 @@ export function payload(w, g, kind) {
         ],
       });
     }
-    const fields = {
-      nombre: greetingName(g),
-      pareja: w.couple,
-      fecha: when,
-      lugares: seatLabel(g.seats),
-    };
+    const fields = messageFields(w, g, "invite");
     values = Array.from(
       invitationText(w).matchAll(/\{(\w+)\}/g),
       (m) => fields[m[1]],

@@ -43,7 +43,8 @@ export const templates = [
   ["Personalizada", ""],
 ];
 export const customIndex = 11;
-export const customFields = {
+export const guestFields = ["apellidos","telefono","correo","lugares","confirmados","respuesta","alimentacion","transporte"];
+const stageFields = {
   invite: ["nombre", "pareja", "fecha", "lugares"],
   followup: ["nombre", "pareja", "cupo", "cierre"],
   followup2: ["nombre", "pareja", "cupo", "cierre"],
@@ -51,6 +52,21 @@ export const customFields = {
   reminder: ["nombre", "pareja", "ubicacion"],
   thanks: ["nombre", "pareja", "confirmados"],
 };
+export const customFields = Object.fromEntries(Object.entries(stageFields).map(([stage, keys]) =>
+  [stage, [...new Set([...keys, ...guestFields])]]));
+
+export function messageFields(w, g, stage) {
+  const names = g.firstName ? g : splitName(g.name || "");
+  return {
+    nombre: stage === "invite" ? greetingName(g) : g.name,
+    pareja: w.couple, fecha: dateLabel(w.date), cierre: w.deadline || "",
+    cupo: String(g.seats ?? 0), lugares: seatLabel(g.seats ?? 0),
+    confirmados: seatLabel(g.confirmed ?? 0), ubicacion: [w.venue,w.link].filter(Boolean).join(" · "),
+    apellidos: [names.firstSurname,names.secondSurname].filter(Boolean).join(" "),
+    telefono: displayPhone(g.phone || ""), correo: g.email || "", respuesta: g.status || "",
+    alimentacion: g.diet || "", transporte: g.ride || ""
+  };
+}
 export function customError(stage, text) {
   if (!text?.trim()) return "Escribe tu mensaje.";
   if (text.length > 800) return "Usa hasta 800 caracteres.";
@@ -111,16 +127,8 @@ export const dateLabel = (s) =>
       }).format(new Date(s + "T12:00:00Z"))
     : "fecha por definir";
 export function invite(w, g) {
-  return invitationText(w).replace(
-    /\{(nombre|pareja|fecha|lugares)\}/g,
-    (_, k) =>
-      ({
-        nombre: greetingName(g),
-        pareja: w.couple,
-        fecha: dateLabel(w.date),
-        lugares: seatLabel(g.seats),
-      })[k],
-  );
+  const fields = messageFields(w, g, "invite");
+  return invitationText(w).replace(/\{(\w+)\}/g, (token,key) => fields[key] ?? token);
 }
 export function normalizePhone(value) {
   let n = String(value ?? "").replace(/[\s.()\-]/g, "");
