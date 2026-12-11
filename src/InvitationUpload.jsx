@@ -122,8 +122,10 @@ export default function InvitationUpload({ w, user, save, Dialog, close }) {
         <canvas ref={preview} onPointerDown={startDrag} onPointerMove={moveDrag}
           onLostPointerCapture={()=>{drag.current=null;}} aria-label="Vista previa del recorte con nombre del evento y fecha" />
         <div className="tcChoiceGroup"><small>Vista previa por diseño</small><div>{["Clásico","Recuadro","A la derecha"].map((v,i)=><button type="button" key={v} aria-pressed={variant===i} onClick={()=>setVariant(i)}>{v}</button>)}</div></div>
-        {[["zoom","Zoom",1,3],["x","Posición horizontal",0,1],["y","Posición vertical",0,1]].map(([key,label,min,max])=><label key={key}>{label}
-          <input type="range" min={min} max={max} step=".01" value={crop[key]} onChange={e=>setCrop({...crop,[key]:Number(e.target.value)})}/></label>)}
+        <label>Zoom
+          <input type="range" min="1" max="3" step=".01" value={crop.zoom}
+            onChange={e=>setCrop({...crop,zoom:Number(e.target.value)})}/>
+        </label>
       </> : source ? <small>Cargando foto…</small> : null}
       {error && <p role="alert">{error}</p>}
       <small>Se aplicará a todas las plantillas de invitación y reemplazará sus archivos anteriores.</small>
