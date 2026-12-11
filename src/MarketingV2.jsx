@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowRight, Check, ChevronDown, Flower2, ListChecks, Menu, MessageCircle, Sheet, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ChevronDown, Flower2, ListChecks, Menu, MessageCircle, Sheet, X } from "lucide-react";
 import { eventExamples } from "./events.js";
 import PhoneDemo from "./PhoneDemo.jsx";
 import "./marketing-v2.css";
+import Pricing from "./Pricing.jsx";
 
-const tiers = [100, 200, 300, 400, 500];
 const audiences = {
   planner: {
     title: "Cada evento, con su propia lista.",
@@ -33,11 +33,6 @@ export default function MarketingV2({ enter, account }) {
   const [role, setRole] = useState("planner");
   const [menu, setMenu] = useState(false);
   const [event, setEvent] = useState(eventExamples[0]);
-  const [contacts, setContacts] = useState("180");
-  const count = Number(contacts);
-  const validCount = Number.isSafeInteger(count) && count > 0;
-  const recommended = validCount ? tiers.find(t => count <= t) || 500 : null;
-  const tierLabel = t => t === 500 ? "500+" : String(t);
   const audience = audiences[role];
   return <div className="mv-page" id="inicio">
     <header className="mv-header"><div className="mv-shell mv-navwrap">
@@ -69,14 +64,7 @@ export default function MarketingV2({ enter, account }) {
         </div>
         <div className="mv-guestcard" aria-label="Ejemplo de lista de invitados"><div className="mv-guestimage" style={{backgroundImage:'url(/invitations/design-'+(role==="planner"?11:5)+'.webp)'}}/><div className="mv-guestbody"><small>Ejemplo de lista</small><h3>{audience.heading}</h3><div className="mv-guestrow mv-tablehead"><span>Invitación</span><span>Lugares</span><span>Estado</span></div>{audience.rows.map(([name,seats,status])=><div className="mv-guestrow" key={name}><strong>{name}</strong><span>{seats}</span><span className={'mv-status '+(status==="Pendiente"?'mv-pending':'')}><i/>{status}</span></div>)}</div></div>
       </section>
-      <section id="paquetes" className="mv-packages"><div className="mv-shell mv-packageinner">
-        <div><p className="mv-kicker">Paquetes por invitación</p><h2>Un paquete para<br/><em>cada lista.</em></h2><p>Una invitación llega a un contacto por WhatsApp. Si ese contacto tiene cuatro lugares reservados, cuenta como una sola invitación para tu paquete.</p></div>
-        <div className="mv-calculator"><label htmlFor="mv-count">¿A cuántos contactos vas a invitar?</label><input id="mv-count" type="number" value={contacts} min="1" step="1" onChange={e=>setContacts(e.target.value)} inputMode="numeric"/>
-          <div className="mv-tierlist" aria-label="Tamaños de paquete">{tiers.map(t=><span key={t} className={t===recommended?"selected":""}>{tierLabel(t)}</span>)}</div>
-          <div className="mv-recommend" role="status">{validCount ? <><Check size={16}/> Paquete de {tierLabel(recommended)} invitaciones</> : "Ingresa un número entero mayor a cero."}</div>
-          <button className="mv-primary" onClick={enter}>Crear mi cuenta <ArrowRight size={16}/></button>
-        </div>
-      </div></section>
+      <Pricing enter={enter}/>
       <section className="mv-shell mv-faq"><h2>Antes de <em>enviar.</em></h2><div>{[
         ["¿Se puede confirmar solo una parte de los lugares?","Sí. Si una familia tiene varios lugares, puede indicar cuántos ocupará. La lista registra esa cantidad para el conteo final."],
         ["¿Qué pasa si alguien sigue sin responder?","Puedes preparar seguimientos para los invitados pendientes y elegir cuántas rondas enviar antes de la fecha límite."],
