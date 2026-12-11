@@ -20,4 +20,10 @@
 .templateApply{margin-top:24px}
 .documentCard .filePreview strong{min-width:0;overflow-wrap:anywhere}
 .documentCard .filePreview a{flex:none}
-.bubble img.inviteImage{object-fit:contain;display:block;margin-bottom:8px}
+.bubble img.inviteImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  margin-bottom: 8px;
+}
