@@ -36,11 +36,11 @@ export const templates = [
     "{nombre}, levantemos las copas por {pareja} el {fecha}. Tu invitación incluye {lugares} para celebrar juntos.",
   ],
   [
-    "Contemporánea",
+    "Moderna",
     "{nombre}, guarda la fecha. {pareja} celebran su boda el {fecha} y han reservado {lugares} para tu invitación.",
   ],
   ["Sobremesa", "Hola, {nombre}. Hay {lugares} en nuestra mesa para celebrar la boda de {pareja} el {fecha}. ¡Ojalá puedas acompañarnos!"],
-  ["En buena compañía", "{nombre}, el {fecha} celebraremos con {pareja}. Apartamos {lugares} para ti. ¿Nos acompañas?"],
+  ["Compañía", "{nombre}, el {fecha} celebraremos con {pareja}. Apartamos {lugares} para ti. ¿Nos acompañas?"],
 ];
 export const customIndex = 11;
 export const guestFields = ["apellidos","telefono","correo","lugares","confirmados","respuesta","alimentacion","transporte"];

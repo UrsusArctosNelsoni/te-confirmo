@@ -378,8 +378,8 @@ export default function Gallery({ w, save, user, Dialog }) {
       {stage !== "invite" ? <div className="catalogGrid">
         {stageOptions.map(({ title, index, body }) => {
           const active = selection(w, stage) === index;
-          return <article key={title}><div className="templateInfo"><div className="sectionTop">
-            <h3>{title}</h3>{star(index,title)}{active && <small><Check size={14}/> En uso</small>}</div>
+          return <article key={title}><div className="templateInfo"><div className="templateHeading">
+            <h3>{title}</h3>{star(index,title)}{active && <small><Check size={14}/> <span>En uso</span></small>}</div>
             <blockquote>{body}</blockquote>
             {cardActions(index, title)}
           </div></article>;
@@ -393,11 +393,11 @@ export default function Gallery({ w, save, user, Dialog }) {
             <article key={index}>
               <TemplateArtwork w={w} media={m} index={index}/>
               <div className="templateInfo">
-                <div className="sectionTop">
+                <div className="templateHeading">
                   <h3>{name}</h3>{star(index,name)}
                   {w.design === index && (
                     <small>
-                      <Check size={14} /> En uso
+                      <Check size={14} /> <span>En uso</span>
                     </small>
                   )}
                 </div>
