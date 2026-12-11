@@ -678,7 +678,14 @@ button svg {
 .inviteImage { width: 100%; object-fit: cover; }
 .templateArtwork {position: relative; height: 156px; background: #e9e6db; overflow: hidden;}
 .templateArtwork img {display: block; width: 100%; height: 100%; object-fit: cover;}
-.templateArtwork.actualArtwork img {object-fit: contain;}
+.templateArtwork.actualArtwork img:not(.inviteImage) {object-fit: contain;}
+.templateArtwork .inviteImage {max-height: none; border-radius: 0;}
+.templateInfo button:disabled {
+  opacity: 1;
+  color: #204736;
+  background: #e4eee2;
+  border-color: #64846c;
+}
 .artCaption {position: absolute; inset: 0; display: flex; flex-direction: column;
   gap: .35rem; padding: 1rem; justify-content: flex-end; color: white;
   background: linear-gradient(transparent 12%, rgba(17,33,22,.82));}
