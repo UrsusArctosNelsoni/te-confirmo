@@ -288,10 +288,11 @@ footer {
   position: relative;
   padding: 30px 32px;
   border-radius: 18px;
-  background:
-    linear-gradient(90deg, #193e32 35%, #254f42c9 65%, #254f4255),
-    var(--event-cover, url("/wedding.jpg")) center 52% / cover;
+  background: #454545 var(--event-cover, url("/wedding.jpg")) center 52% / cover;
   color: white;
+}
+.banner h1, .banner p, .banner .eyebrow {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .85);
 }
 .banner .eyebrow {
   color: #d5e2c3;
