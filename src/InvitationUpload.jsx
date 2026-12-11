@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { dateLabel } from "./model.js";
+import { dateLabel, mediaFor } from "./model.js";
 import { db } from "./store.js";
 import { drawInvitation, initialCrop } from "./invitation-art.js";
 
@@ -28,7 +28,11 @@ async function fileUrl(blob, user, id, extension) {
 
 export default function InvitationUpload({ w, user, save, Dialog, close }) {
   const previous = w.sharedInvitation;
-  const [source, setSource] = useState(previous?.source || "");
+  const [source, setSource] = useState(() => {
+    if (previous?.source) return previous.source;
+    const current = mediaFor(w);
+    return current.kind === "image" && !current.composed ? current.url : "";
+  });
   const [image, setImage] = useState(null), [pdf, setPdf] = useState(null);
   const [crop, setCrop] = useState(previous?.crop || initialCrop);
   const [variant, setVariant] = useState(previous?.variant ?? 0);

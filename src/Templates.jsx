@@ -96,7 +96,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
 }
 
 function TemplateArtwork({ w, media, index }) {
-  if (media.url && media.kind !== "none") return <div className={"templateArtwork actualArtwork" + (media.composed ? " composedArtwork" : "")}>
+  if (media.url && media.kind !== "none") return <div className={"templateArtwork actualArtwork" + (media.kind === "image" ? " photoArtwork" : "")}>
     <AttachmentPreview media={media} artworkOnly />
   </div>;
   return <div className={"templateArtwork art" + (index % 3)}>
@@ -335,7 +335,7 @@ export default function Gallery({ w, save, user, Dialog }) {
           <p>Elige un mensaje y pruébalo con los datos de tus invitados.</p>
         </div>
         <div className="catalogTools">
-          {stage === "invite" && <button type="button" onClick={()=>setUploadOpen(true)}>{w.sharedInvitation?.kind === "image" ? "Ajustar foto o cambiar archivo" : "Subir foto o PDF"}</button>}
+          {stage === "invite" && <button type="button" onClick={()=>setUploadOpen(true)}>{mediaFor(w).kind === "image" ? "Ajustar foto o cambiar archivo" : "Subir foto o PDF"}</button>}
           <label className="catalogSearch">
           <Search size={17} />
           <input
