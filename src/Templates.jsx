@@ -2,7 +2,8 @@ import "./template-choices.css";
 import MessageEditor from "./MessageEditor.jsx";
 import InvitationUpload from "./InvitationUpload.jsx";
 import AttachmentPreview from "./AttachmentPreview.jsx";
-import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
+import ChatPreviewFrame, { ReplyComposer } from "./ChatPreviewFrame.jsx";
+import {previewDay} from "./preview-calendar.js";
 import React, { useState } from "react";
 import {
   Check,
@@ -40,7 +41,6 @@ const modeNames = {
 
 export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
   const [answer, setAnswer] = useState(""),
-    [count, setCount] = useState(""),
     [confirmed, setConfirmed] = useState(null),
     [busy, setBusy] = useState(false);
   async function reply(n) {
@@ -50,7 +50,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
     } finally { setBusy(false); }
   }
   return (
-    <ChatPreviewFrame scrollKey={answer && answer + (confirmed ?? "")}>
+    <ChatPreviewFrame day={previewDay(w)} composer={answer==="Sí" && g?.seats>1 && confirmed===null ? <ReplyComposer numeric max={g.seats} disabled={busy} label={"Lugares (1–"+g.seats+")"} onSend={v=>reply(Number(v))}/> : null} scrollKey={answer && answer + (confirmed ?? "")}>
       {g ? (
         <>
           <div className="bubble">
@@ -68,33 +68,23 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
                   onClick={() => {
                     setConfirmed(null);
                     setAnswer(value);
-                    setCount("");
                     if (value === "No") void reply(0);
                     else if (g.seats === 1) void reply(1);
                   }}
                 >
-                  {value}
+                  {value==="Sí"?"Sí, confirmo":"No podré ir"}
                 </button>
               ))}
             </div>
           </div>
-          {answer && !legacyPage && <p className="tcAnswer">{answer}{confirmed > 0 && g.seats > 1 ? " · " + confirmed + " de " + g.seats : ""}</p>}
+          {answer && <p className="tcAnswer">{answer}{confirmed > 0 && g.seats > 1 ? " · " + confirmed + " de " + g.seats : ""}</p>}
           {answer && (
             <div role="status" className="replyTrial">
               {confirmed === 0 ? "Asistencia declinada."
                 : confirmed > 0 ? <>
                   <small>Confirmación · {confirmed} de {g.seats}</small>
                   <p>{stageMessage(w, { ...g, confirmed }, "thanks").body}</p>
-                </> : answer === "Sí" && g.seats > 1 ? <form onSubmit={(e) => {
-                  e.preventDefault(); void reply(Number(count));
-                }}>
-                  <label>¿Cuántos lugares confirmas?
-                    <input aria-label="Lugares de prueba" required type="number" min="1" max={g.seats}
-                      step="1" value={count} placeholder={"1–" + g.seats}
-                      onChange={(e) => setCount(e.target.value)} />
-                  </label><button disabled={busy || !Number.isInteger(+count) || +count < 1 || +count > g.seats}>
-                    Confirmar lugares</button>
-                </form> : null}
+                </> : answer === "Sí" && g.seats > 1 ? <p>¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</p> : null}
             </div>
           )}
         </>
@@ -259,7 +249,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
-          <ChatPreviewFrame>
+          <ChatPreviewFrame day={previewDay(w,stage)}>
             <div className="bubble">{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage, index).body : "Tu mensaje aparecerá aquí."}</div>
           </ChatPreviewFrame>}
       </div>

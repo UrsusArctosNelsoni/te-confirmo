@@ -50,6 +50,7 @@ import Profile from "./Profile.jsx";
 import { plan } from "./schedule.js";
 import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
+import {previewDay} from "./preview-calendar.js";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
 import BannerPhoto from "./BannerPhoto.jsx";
 import EventLocation from "./EventLocation.jsx";
@@ -710,7 +711,7 @@ function Messages({ w, save, cloud, notify }) {
               guests: w.guests.map((guest) => guest.id === g.id ? { ...guest, confirmed,
                 status: confirmed ? "Confirmado" : "Declinado", awaitingCount: false } : guest),
             }) : undefined}/>
-        </> : g ? <ChatPreviewFrame>
+        </> : g ? <ChatPreviewFrame day={previewDay(w,stage)}>
           <div className="bubble">{stageMessage(w, { ...g, confirmed: g.confirmed || g.seats }, stage).body}</div>
           <small>{stages[stage].audience}</small></ChatPreviewFrame> : <p>Importa un contacto para ver el mensaje.</p>}
 

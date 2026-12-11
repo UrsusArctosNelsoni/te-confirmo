@@ -45,3 +45,18 @@ dialog:has(.fbTrialControls) .tcPreviewContact { padding:4px 8px; }
 dialog:has(.fbTrialControls) .fbTrialControls { margin:0; gap:4px; }
 dialog:has(.fbTrialControls) .fbTrialControls p { margin:0; }
 dialog:has(.fbTrialControls) .fbTrialControls button { font-size:.82rem; padding:6px 10px; }
+
+.tcPreviewFlow > .bubble,.tcPreviewFlow > .replyTrial { margin:6px 0; }
+.tcPreviewFlow > .tcPreviewDay:not(:first-child) { margin-top:14px; }
+.tcPreview { width:min(100%,290px,40dvh); }
+.tcTextComposer { display:flex; align-items:center; gap:4px; padding:5px 8px; background:#f7f7f5; }
+.tcTextComposer input { min-width:0; flex:1; border-radius:18px; background:white; padding:5px 8px; font:inherit; }
+.tcTextComposer button { flex:none; background:#177659; border:0; border-radius:50%; color:white; padding:5px 8px; }
+dialog[open]:has(.fbTrialControls) { max-height:90dvh; height:min(580px,90dvh); margin:auto; overflow:hidden; }
+dialog:has(.fbTrialControls) .tcPreview { width:min(100%,245px,38dvh); min-height:0; max-height:455px; }
+dialog:has(.fbTrialControls) .fbTrialControls { flex-shrink:0; }
+@media(max-height:550px) and (min-width:600px) {
+  dialog[open]:has(.fbTrialControls) { grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr); }
+  dialog:has(.fbTrialControls) .dialogHead { grid-column:span 2; }
+  dialog:has(.fbTrialControls) .fbTrialControls { align-self:center; }
+}

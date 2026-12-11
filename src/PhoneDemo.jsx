@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpLeft, BatteryFull, Camera, CheckCheck, Check, ChevronLeft, Flower2, Mic, Pause, Play, Plus, RotateCcw, Signal, Sticker, Wifi } from 'lucide-react';
+import {ReplyComposer} from "./ChatPreviewFrame.jsx";
+import {dayLabel,previewDay} from "./preview-calendar.js";
 import './phone-demo.css';
 
 const delays = [3700, 550, 750, 1750, 550, 750];
@@ -53,7 +55,7 @@ export default function PhoneDemo({ event }) {
       <div className="pd-status" aria-hidden="true"><b>9:41</b><i/><span><Signal size={13} fill="currentColor"/><Wifi size={13}/><BatteryFull size={18}/></span></div>
       <div className="pd-contact"><ChevronLeft size={20} aria-hidden="true"/><span className="pd-avatar"><Flower2 size={19}/></span><span><strong>Te Confirmo</strong><small>Cuenta de empresa</small></span></div>
       <div className="pd-thread" ref={chat} role="group" aria-label="Conversación de ejemplo">
-        <span className="pd-day">Hoy</span>
+        <span className="pd-day">{dayLabel(previewDay())}</span>
         <div className="pd-invite">
           <div className="pd-card"><img src={`/invitations/design-${event.design}.webp`} alt="" /><span>{event.occasion}<em>{event.host}</em></span></div>
           <div className="pd-invite-copy">{event.invite}<span className="pd-time">9:41</span></div>
@@ -61,11 +63,11 @@ export default function PhoneDemo({ event }) {
         </div>
         {step>=2 && <Bubble outgoing>{seats ? 'Sí, confirmo' : 'No podré ir'}</Bubble>}
         {step>=3 && seats>0 && <><Bubble>{event.question}</Bubble>
-          <div className="pd-choices">{[1,2].map(n=><button key={n} type="button" className={step===4 && n===2?'pd-tap':''} onClick={()=>choose(n)}>{n} {n===1?'lugar':'lugares'}</button>)}</div></>}
+          </>}
         {step>=5 && seats>0 && <Bubble outgoing>{seats} {seats===1?'lugar':'lugares'}</Bubble>}
         {step===6 && <Bubble>{seats ? event.thanks : event.decline}</Bubble>}
       </div>
-      <div className="pd-compose" aria-hidden="true"><Plus size={19}/><span><Sticker size={14}/></span><Camera size={17}/><Mic size={17}/></div>
+      {step>=3 && step<5 && seats>0 ? <ReplyComposer numeric max={2} label="Lugares (1–2)" onSend={v=>choose(Number(v))}/> : <div className="pd-compose" aria-hidden="true"><Plus size={19}/><span><Sticker size={14}/></span><Camera size={17}/><Mic size={17}/></div>}
       <div className="pd-home" aria-hidden="true"><i/></div>
     </div></div>
     <figcaption className="pd-meta">
