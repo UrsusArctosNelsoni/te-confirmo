@@ -1,15 +1,14 @@
 import Choice from "./Choice.jsx";
 import React, {useEffect, useRef, useState} from "react";
-import {LayoutGrid, GitBranch, LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Users, Layers, MessageCircle, Settings2, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
+import {LayoutDashboard, CircleAlert, CalendarDays, CircleCheck, Plus, Settings2, Users, UserRound, PanelLeftClose, PanelLeftOpen, Menu, X} from "lucide-react";
 import "./planner-sidebar.css";
 
 const portfolio = [
   ["Todos","Mis eventos",LayoutDashboard],["Requiere atención","Requieren atención",CircleAlert],
   ["En curso","En curso",CalendarDays],["Finalizado","Finalizados",CircleCheck]
 ];
-const tabs = [["Invitados",Users],["Plano de mesas",LayoutGrid],["Plantillas",Layers],["Flujo de mensajes",GitBranch],["Mensajes",MessageCircle]];
 
-export default function PlannerSidebar({events,event,overview,filter,tab,showPortfolio,showTab,chooseEvent,create,settings,profile}) {
+export default function PlannerSidebar({events,event,overview,filter,showPortfolio,showConfirmations,chooseEvent,create,settings,profile}) {
   const [compact,setCompact] = useState(()=>{try{return localStorage.getItem("tc.planner.compact")==="1";}catch{return false;}});
   const dialog=useRef(null);
   useEffect(()=>{
@@ -39,7 +38,7 @@ export default function PlannerSidebar({events,event,overview,filter,tab,showPor
       <div className="psGroup">{collapsed?item("Seleccionar evento",CalendarDays,toggle,false,!events.length):
         <label>Evento seleccionado<Choice value={event?.id || ""} disabled={!events.length} onChange={e=>go(()=>chooseEvent(e.target.value))}>
           {!events.length && <option value="">Sin eventos</option>}{events.map(e=><option key={e.id} value={e.id}>{e.couple}</option>)}</Choice></label>}
-        {tabs.map(([label,Icon])=>item(label,Icon,()=>showTab(label),!overview && tab===label,!event))}
+        {item("Confirmaciones",Users,showConfirmations,!overview && !!event,!event)}
         {item("Datos del evento",Settings2,settings,false,!event)}</div>
       <div className="psGroup">{item("Mi perfil",UserRound,profile)}</div></nav></>;
   }
