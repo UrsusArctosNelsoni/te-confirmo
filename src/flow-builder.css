@@ -27,18 +27,109 @@
 .fbTrialControls { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; margin-top:14px; }
 .fbTrialControls p { flex-basis:100%; text-align:center; }
 
-.fbSettings{container-type:inline-size;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:14px;align-items:start}
-.fbSettingsGroup{background:#fbfcf7;border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
-.fbSettingsGroup h3{font:inherit;font-weight:700;font-size:1rem;color:#254b3c;margin:0 0 6px}
-.fbSettings .fbCountRow,.fbSettings .fbToggleRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0;font-size:.89rem;font-weight:500;line-height:1.35}
-.fbSettingsGroup>label,.fbSettingsGroup>.fbAutomationRow{border-top:1px solid var(--line);padding:7px 0}
-.fbSettingsGroup h3+label{border-top:0}
-.fbCountRow .tcChoice{width:6rem;flex:none}
-.fbSettings .fbToggleRow{cursor:pointer}.fbToggleRow small{display:block;font-size:.76rem;font-weight:400;color:#617265;margin-top:2px}
-.fbToggleRow input[type=checkbox]{appearance:none;position:relative;display:block;flex:none;width:38px;height:22px;min-width:0;padding:0;margin:0;border-radius:14px;border:1px solid #a2b3a3;background:#dce4da;cursor:pointer}
-.fbToggleRow input::before{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #19332735}
-.fbToggleRow input:checked{background:#285441;border-color:#285441}.fbToggleRow input:checked::before{transform:translateX(16px)}
-.fbToggleRow input:focus-visible{outline:2px solid #537b60;outline-offset:3px}.fbToggleRow:has(input:disabled){opacity:.6;cursor:default}
-.fbReminderTime{width:9rem;margin:0 0 5px}.fbReminderTime .tcChoice{font-size:.83rem}
-.fbDetailFields{display:grid;gap:10px}.fbDetailFields label{margin:0;font-size:.83rem}.fbDetailFields textarea{width:100%;box-sizing:border-box;resize:vertical}
-@media(forced-colors:active){.fbToggleRow input[type=checkbox]{appearance:auto}.fbToggleRow input::before{display:none}}
+.fbRules {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffefa;
+  min-width: 0;
+}
+.fbRules > summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: inherit;
+  background: #f1f4ed;
+  color: var(--green);
+  cursor: pointer;
+  list-style: none;
+}
+.fbRules > summary::-webkit-details-marker { display: none; }
+.fbRules > summary:hover { background: #eaf0e6; }
+.fbRules > summary:focus-visible { outline: 3px solid #a16240; outline-offset: 2px; }
+.fbRuleOverview { display: grid; gap: 3px; }
+.fbRuleOverview strong { font-size: 1rem; line-height: 1.25; }
+.fbRuleOverview > span { color: var(--muted); font-size: .85rem; line-height: 1.4; }
+.fbRuleAction { display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; }
+.fbCloseRules, .fbRules[open] .fbEditRules { display: none; }
+.fbRules[open] .fbCloseRules { display: inline; }
+.fbRules[open] .fbRuleAction svg { transform: rotate(180deg); }
+.fbRules[open] > summary { border-radius: 11px 11px 0 0; }
+.fbRuleEditor {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  padding: 18px 20px;
+  gap: 24px;
+  border-top: 1px solid var(--line);
+}
+.fbLimits { display: grid; align-content: start; gap: 15px; }
+.fbCountSetting { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fbCountSetting legend, .fbAutomations h3 {
+  padding: 0; color: var(--ink); font: 600 .89rem/1.4 "DM Sans", sans-serif;
+}
+.fbSegments {
+  display: inline-flex; margin-top: 6px; padding: 2px;
+  background: #f1f4ed; border: 1px solid var(--line); border-radius: 8px;
+}
+.fbSegments label { display: block; position: relative; margin: 0; cursor: pointer; }
+.fbSegments input {
+  position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; padding: 0;
+}
+.fbSegments span {
+  display: grid; place-items: center; width: 2.55rem; min-height: 32px;
+  border-radius: 5px; font-size: .89rem; font-weight: 600; color: var(--muted);
+}
+.fbSegments input:checked + span { background: var(--green); color: white; }
+.fbSegments input:focus-visible + span { outline: 2px solid #a16240; outline-offset: 1px; }
+.fbAutomations { min-width: 0; border-left: 1px solid var(--line); padding-left: 24px; }
+.fbAutomations h3 { margin-bottom: 5px; }
+.fbRules .fbSwitchLine {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+  min-height: 42px; margin: 0; font-size: .89rem; font-weight: 500; cursor: pointer;
+}
+.fbSwitchLine input[type=checkbox] {
+  appearance: none; position: relative; width: 34px; height: 20px; min-width: 0; margin: 0; padding: 0;
+  border: 1px solid #94a89a; border-radius: 20px; background: #e0e7de; cursor: pointer;
+}
+.fbSwitchLine input::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  background: white; border-radius: 50%; box-shadow: 0 1px 2px #183b292e;
+}
+.fbSwitchLine input:checked { background: var(--green); border-color: var(--green); }
+.fbSwitchLine input:checked::before { transform: translateX(14px); }
+.fbSwitchLine:has(input:disabled) { opacity: .6; cursor: default; }
+.fbReminderRule { position: relative; border-top: 1px solid var(--line); }
+.fbReminderRule + .fbSwitchLine { border-top: 1px solid var(--line); }
+.fbReminderRule:has(.fbReminderDays) .fbSwitchLine { grid-template-columns: 1fr 8.5rem auto; }
+.fbReminderRule:has(.fbReminderDays) input { grid-column: 3; }
+.fbReminderRule .fbReminderDays {
+  width: 8.5rem; position: absolute; right: 46px; top: 50%; transform: translateY(-50%);
+  font-size: .82rem; line-height: 1.3; padding: 5px 8px;
+}
+.fbDetailFields { display: grid; gap: 8px; padding: 4px 0; }
+.fbDetailFields label { margin: 0; font-size: .83rem; }
+.fbDetailFields textarea {
+  width: 100%; min-height: 4rem; padding: 8px 10px; resize: vertical;
+  font: 400 .89rem/1.4 "DM Sans", sans-serif; color: var(--ink);
+  border: 1px solid #becbbb; border-radius: 8px; background: white;
+}
+@container (max-width: 42rem) {
+  .fbRuleEditor { grid-template-columns: 1fr; gap: 16px; }
+  .fbLimits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+  .fbAutomations { border: 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+}
+@container (max-width: 25rem) {
+  .fbRules > summary { column-gap: 8px; padding: 12px; }
+  .fbRuleAction > span { display: none !important; }
+  .fbRuleEditor { padding: 14px; }
+  .fbReminderRule:has(.fbReminderDays) .fbSwitchLine { grid-template-columns: 1fr auto; }
+  .fbReminderRule:has(.fbReminderDays) input { grid-column: auto; }
+  .fbReminderRule .fbReminderDays { position: static; transform: none; margin-bottom: 8px; }
+}
+@media (forced-colors: active) {
+  .fbSwitchLine input[type=checkbox] { appearance: auto; }
+  .fbSwitchLine input::before { display: none; }
+  .fbSegments input:checked + span { outline: 2px solid SelectedItem; outline-offset: -2px; }
+}
