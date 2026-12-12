@@ -108,7 +108,7 @@ export function stageMessage(w, g, stage, index = selection(w, stage)) {
     ? " Si tienes restricciones alimentarias, responde «Dieta: …». Para indicar si necesitas traslado, responde «Transporte: …»."
     : "";
   const logistics = stage === "eventDetails" ? [
-    w.address || w.venue, w.link, w.arrivalTransport && "Transporte: " + w.arrivalTransport,
+    w.arrivalTransport && "Transporte: " + w.arrivalTransport,
     w.arrivalTips && "Recomendaciones: " + w.arrivalTips
   ].filter(Boolean) : [];
   return { body: [body + extra, ...logistics].join("\n"), values };

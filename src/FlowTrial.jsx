@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import ChatPreviewFrame, {ReplyComposer} from "./ChatPreviewFrame.jsx";
 import {previewDay,dayLabel} from "./preview-calendar.js";
 import AttachmentPreview from "./AttachmentPreview.jsx";
-import { invite, details, mediaFor, question } from "./model.js";
+import { invite, mediaFor, question } from "./model.js";
 import { stageMessage, stages } from "./journey.js";
 import { scenario, slotStage, slotIndex } from "./flow.js";
 
@@ -31,7 +31,7 @@ export default function FlowTrial({ w, guest, demo }) {
     const separator=date!==previousDay;previousDay=date;
     const stage = slotStage(id);
     return <React.Fragment key={id}>{separator && <div className="tcPreviewDay">{dayLabel(date)}</div>}<div className="bubble">{id === "invite" ? <>
-      <AttachmentPreview media={mediaFor(w)}/>{invite(w,guest)}<p>{details(w)}</p><strong>{question}</strong>
+      <AttachmentPreview media={mediaFor(w)}/><p>{invite(w,guest)}</p><strong>{question}</strong>
     </> : stageMessage(w,{...guest,confirmed},stage,slotIndex(w,id)).body}{id==="invite" && !answer && <div className="replyKeys"><button onClick={()=>respond(true)}>Sí, confirmo</button><button onClick={()=>respond(false)}>No podré ir</button></div>}</div></React.Fragment>;
   }
   function reset() { setRound(0); setAnswer(""); setConfirmed(0); setAdvanced(0); }
