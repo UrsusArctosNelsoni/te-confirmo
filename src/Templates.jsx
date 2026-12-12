@@ -1,3 +1,5 @@
+import EventDetailContent from "./EventDetailContent.jsx";
+import Choice from "./Choice.jsx";
 import "./template-choices.css";
 import MessageEditor from "./MessageEditor.jsx";
 import InvitationUpload from "./InvitationUpload.jsx";
@@ -106,12 +108,15 @@ function TemplateArtwork({ w, media, index }) {
 
 function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isInvite = stage === "invite";
+  const isDetails = stage === "eventDetails";
+  const savedDetails = w.eventDetailContent?.[index];
+  const [address, setAddress] = useState(savedDetails?.address ?? "");
   const standard = eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
   const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
   const stageText = { ...w.templateText?.[stage] };
   if (copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
   else delete stageText[index];
-  const [initialMedia] = useState(() => mediaFor(w, index));
+  const [initialMedia] = useState(() => isDetails ? savedDetails?.media ?? {kind:"none",url:""} : mediaFor(w, index));
   const [media, setMedia] = useState(initialMedia),
     [person, setPerson] = useState(w.guests[0]?.id || ""),
     [error, setError] = useState(""),
@@ -125,6 +130,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     ...(isInvite ? w : selectTemplate(w, stage, index)),
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
+    ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {address, media}}}),
     templateText: {...w.templateText, [stage]:stageText},
   };
   async function upload(file) {
@@ -189,11 +195,12 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       <div className="templateEditor">
         <div>
           <MessageEditor stage={stage} value={copy} change={setCopy} standard={standard}/>
-          {isInvite && !w.sharedInvitation && <><fieldset className="tcChoiceGroup"><legend>Contenido de la invitación</legend>
+          {isDetails && <label>Dirección (opcional)<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="Calle, número, ciudad"/></label>}
+          {(isDetails || (isInvite && !w.sharedInvitation)) && <><fieldset className="tcChoiceGroup"><legend>{isDetails ? "Archivo adjunto" : "Contenido de la invitación"}</legend>
             <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
               aria-pressed={media.kind===kind} onClick={()=>{if(media.kind!==kind){setMedia({kind,url:"",name:""});setError("");}}}>{label}</button>)}</div>
           </fieldset>
-          {media.kind === "document" && (
+          {!isDetails && media.kind === "document" && (
             <button
               type="button"
               disabled={busy}
@@ -240,26 +247,27 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             </>
           )}
           </>}
-          <fieldset className="tcChoiceGroup"><legend>Destinatario de prueba</legend>
-            <div className="tcRecipientChoices">{w.guests.length ? w.guests.map(x=><button type="button" key={x.id}
-              aria-pressed={person===x.id} onClick={()=>setPerson(x.id)}>{x.name}</button>) :
-              <button type="button" aria-pressed="true">María José · Ejemplo</button>}</div>
-          </fieldset>
+          <label>Destinatario de prueba
+            <Choice aria-label="Destinatario de prueba" value={g.id} onChange={e=>setPerson(e.target.value)} disabled={!w.guests.length}>
+              {w.guests.length ? w.guests.map(guest=><option key={guest.id} value={guest.id}>{guest.name}</option>) :
+                <option value={g.id}>María José · Ejemplo</option>}
+            </Choice>
+          </label>
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
           <ChatPreviewFrame day={previewDay(w,stage)}>
-            <div className="bubble">{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage, index).body : "Tu mensaje aparecerá aquí."}</div>
+            <div className="bubble"><EventDetailContent event={draft} stage={stage} index={index}>{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage, index).body : "Tu mensaje aparecerá aquí."}</EventDetailContent></div>
           </ChatPreviewFrame>}
       </div>
       {error && <p role="alert">{error}</p>}
       <button
         className="primary templateApply"
-        disabled={busy || (isInvite && !valid)}
+        disabled={busy || ((isInvite || isDetails) && !valid)}
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(isInvite ? {...draft,design:w.design} : {...w,templateText:draft.templateText})) close();
+            if (await save(isInvite ? {...draft,design:w.design} : {...w,templateText:draft.templateText,...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",
@@ -369,7 +377,7 @@ export default function Gallery({ w, save, user, Dialog }) {
           const active = selection(w, stage) === index;
           return <article key={title}><div className="templateInfo"><div className="templateHeading">
             <h3>{title}</h3>{star(index,title)}{active && <small><Check size={14}/> <span>En uso</span></small>}</div>
-            <blockquote>{body}</blockquote>
+            <blockquote><EventDetailContent event={w} stage={stage} index={index}>{body}</EventDetailContent></blockquote>
             {cardActions(index, title)}
           </div></article>;
         })}
