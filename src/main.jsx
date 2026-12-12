@@ -1,3 +1,4 @@
+import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -721,7 +722,7 @@ function Messages({ w, save, cloud, notify }) {
                 status: confirmed ? "Confirmado" : "Declinado", awaitingCount: false } : guest),
             }) : undefined}/>
         </> : g ? <ChatPreviewFrame day={previewDay(w,stage)}>
-          <div className="bubble">{stageMessage(w, { ...g, confirmed: g.confirmed || g.seats }, stage).body}</div>
+          <div className="bubble"><EventDetailContent event={w} stage={stage}>{stageMessage(w, { ...g, confirmed: g.confirmed || g.seats }, stage).body}</EventDetailContent></div>
           <small>{stages[stage].audience}</small></ChatPreviewFrame> : <p>Importa un contacto para ver el mensaje.</p>}
 
       </div>
