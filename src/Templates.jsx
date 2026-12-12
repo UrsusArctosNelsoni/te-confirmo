@@ -15,7 +15,7 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, question, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
+import { templates, customError, question, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
 import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
@@ -113,6 +113,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const [address, setAddress] = useState(savedDetails?.address ?? "");
   const standard = eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
   const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
+  const copyError = customError(stage, copy);
   const stageText = { ...w.templateText?.[stage] };
   if (copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
   else delete stageText[index];
@@ -194,7 +195,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     <Dialog title={(isInvite ? templates : stages[stage].options)[index][0]} close={close}>
       <div className="templateEditor">
         <div>
-          <MessageEditor stage={stage} value={copy} change={setCopy} standard={standard}/>
+          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError}/>
           {isDetails && <label>Dirección (opcional)<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="Calle, número, ciudad"/></label>}
           {(isDetails || (isInvite && !w.sharedInvitation)) && <><fieldset className="tcChoiceGroup"><legend>{isDetails ? "Archivo adjunto" : "Contenido de la invitación"}</legend>
             <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
@@ -263,7 +264,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       {error && <p role="alert">{error}</p>}
       <button
         className="primary templateApply"
-        disabled={busy || ((isInvite || isDetails) && !valid)}
+        disabled={busy || Boolean(copyError) || ((isInvite || isDetails) && !valid)}
         onClick={async () => {
           setBusy(true);
           try {

@@ -1,15 +1,13 @@
 .tcChoiceGroup{min-width:0;border:0;margin:0 0 18px;padding:0}.tcChoiceGroup legend{margin-bottom:8px;font-weight:650}.tcChoiceGroup>div{display:flex;flex-wrap:wrap;gap:6px}.tcChoiceGroup button{padding:8px 12px;border-radius:10px}.tcChoiceGroup button[aria-pressed=true]{background:#e4eee2;border-color:#64846c;color:#204736}.tcRecipientChoices{max-height:148px;overflow:auto;padding:3px}.templateEditor>div:first-child{min-width:0}
 
-.fixedCopy { border:0; padding:0; margin:0 0 18px; min-width:0; }
-.fixedCopy legend { font-weight:650; margin-bottom:6px; }
-.fixedCopy > div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:8px; }
-.messageSegment { display:grid; min-width:4ch; max-width:100%; }
-.messageSegment::after, .fixedCopy .messageSegment textarea {
-  grid-area:1/1; box-sizing:border-box; padding:6px; border:1px solid transparent;
-  font:inherit; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;
+.templateCopy { margin-bottom: 18px; }
+.templateCopy label { font-weight: 650; margin: 0 0 8px; }
+.templateCopy textarea {
+  display: block; width: 100%; box-sizing: border-box; min-height: 9rem;
+  padding: 12px; resize: vertical; font: inherit; line-height: 1.5;
+  color: var(--ink); background: #fffefa; border: 1px solid #becbbb; border-radius: 9px;
 }
-.messageSegment::after { content:attr(data-text); visibility:hidden; pointer-events:none; }
-.fixedCopy .messageSegment textarea { width:100%; min-width:0; height:100%; min-height:0; resize:none; overflow:hidden; border-color:var(--line); }
-.fixedCopy .fixedToken { background:#e4eee2; color:#204736; padding:4px 7px; border-radius:6px; }
-.fixedCopy .fieldPalette { margin:12px 0 6px; }
-.fieldPalette button { padding:4px 7px; cursor:grab; }
+.templateCopy textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.templateCopyInfo { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.templateCopy details { margin: 8px 0; font-size: .85rem; }
+.templateCopy summary { cursor: pointer; }
