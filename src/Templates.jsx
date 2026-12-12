@@ -13,7 +13,7 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, question, details, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
+import { templates, question, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
 import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
@@ -55,8 +55,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
         <>
           <div className="bubble">
             <AttachmentPreview media={media} />
-            {invite(w, g)}
-            <p>{details(w)}</p>
+            <p>{invite(w, g)}</p>
             <strong>{question}</strong>
             <span>10:24 ✓✓</span>
             <div className="replyKeys">

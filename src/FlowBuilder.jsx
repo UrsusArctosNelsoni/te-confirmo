@@ -3,7 +3,7 @@ import FlowTrial from "./FlowTrial.jsx";
 import Choice from "./Choice.jsx";
 import React,{useId,useState} from "react";
 import {ArrowDown,CheckCheck,ChevronDown,SlidersHorizontal,GitBranch,GripVertical,Trash2} from "lucide-react";
-import {templates,invite,details,question,mediaFor} from "./model.js";
+import {templates,invite,question,mediaFor} from "./model.js";
 import {stages,stageMessage,favorites,selectTemplate} from "./journey.js";
 import {flowSettings,slotStage,slotIndex} from "./flow.js";
 import AttachmentPreview from "./AttachmentPreview.jsx";
@@ -12,7 +12,7 @@ import "./flow-builder.css";
 function Bubble({w,g,stage,index}) {
   const event={...w,design:index};
   return <div className="fbChat"><div className="tcPreviewDay">{dayLabel(previewDay(w,stage==="followup"?"followup1":stage))}</div><div className="fbBubble">
-    {stage==="invite" ? <><AttachmentPreview media={mediaFor(event)}/>{invite(event,g)}<p>{details(event)}</p><b>{question}</b></> :
+    {stage==="invite" ? <><AttachmentPreview media={mediaFor(event)}/><p>{invite(event,g)}</p><b>{question}</b></> :
       stageMessage(w,{...g,confirmed:g.seats},stage,index).body || "Personaliza este mensaje en Plantillas."}
     <small>10:24 <CheckCheck size={13}/></small>
     {stage==="invite" && <div className="fbReplies">Sí, confirmo　 ·　 No podré ir</div>}
