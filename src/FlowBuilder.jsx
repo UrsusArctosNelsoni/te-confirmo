@@ -69,16 +69,40 @@ export default function FlowBuilder({w,save,demo,Dialog}) {
       if(!demo && enabled.some(id=>!connected(id))){note("Conecta las etapas vacías o desactívalas antes de guardar.");return;}
       working(true);try{if(await save({...draft,rounds:f.rounds,directions:f.directions,sendEventDetails:f.eventDetails})){change({});note("Flujo guardado.");}}finally{working(false);}
     }}>Guardar flujo</button></div>
-    <div className="fbSettings"><label>Mensajes máximos por invitación<Choice value={f.limit} onChange={e=>patch({flowLimit:+e.target.value})}>{[2,3,4,5].map(n=><option key={n}>{n}</option>)}</Choice></label>
-      <label>Seguimientos sin respuesta<Choice value={f.rounds} onChange={e=>patch({rounds:+e.target.value})}>{Array.from({length:Math.min(3,maxRounds)+1},(_,n)=><option key={n}>{n}</option>)}</Choice></label>
-      <label className="check"><input type="checkbox" checked={f.thanks} onChange={e=>patch({flowThanks:e.target.checked})}/> Agradecer al confirmar</label>
-      <label className="check"><input type="checkbox" checked={f.directions} disabled={!demo && (!(w.venue||w.link)||f.limit<2+Number(f.thanks))} onChange={e=>patch({directions:e.target.checked})}/> Recordar el evento</label>
-      {(demo || w.entitlements?.eventDetails === true) && <label className="check"><input type="checkbox" checked={f.eventDetails}
-        disabled={!demo && f.limit <= 1 + Number(f.thanks) + Number(f.directions)}
-        onChange={e=>patch({sendEventDetails:e.target.checked})}/> Compartir detalles del evento · complemento opcional</label>}
-      {f.eventDetails && <><label>Indicaciones de transporte<textarea value={draft.arrivalTransport || ""} onChange={e=>patch({arrivalTransport:e.target.value})}/></label>
-        <label>Recomendaciones<textarea value={draft.arrivalTips || ""} onChange={e=>patch({arrivalTips:e.target.value})}/></label></>}
-      {f.directions && <label>Días antes del evento<Choice value={f.days} onChange={e=>patch({flowDays:+e.target.value})}>{[1,3,7,10].map(n=><option key={n}>{n}</option>)}</Choice></label>}</div>
+    <div className="fbSettings">
+      <section className="fbSettingsGroup" aria-labelledby="fbLimitsTitle">
+        <h3 id="fbLimitsTitle">Límites de envío</h3>
+        <label className="fbCountRow">Mensajes por invitación
+          <Choice aria-label="Mensajes máximos por invitación" value={f.limit} onChange={e=>patch({flowLimit:+e.target.value})}>
+            {[2,3,4,5].map(n=><option key={n} value={n}>Hasta {n}</option>)}
+          </Choice>
+        </label>
+        <label className="fbCountRow">Seguimientos sin respuesta
+          <Choice value={f.rounds} onChange={e=>patch({rounds:+e.target.value})}>
+            {Array.from({length:Math.min(3,maxRounds)+1},(_,n)=><option key={n} value={n}>{n}</option>)}
+          </Choice>
+        </label>
+      </section>
+      <section className="fbSettingsGroup" aria-labelledby="fbMessagesTitle">
+        <h3 id="fbMessagesTitle">Mensajes automáticos</h3>
+        <label className="fbToggleRow">Agradecer al confirmar
+          <input type="checkbox" role="switch" checked={f.thanks} onChange={e=>patch({flowThanks:e.target.checked})}/>
+        </label>
+        <div className="fbAutomationRow">
+          <label className="fbToggleRow">Recordar el evento
+            <input type="checkbox" role="switch" checked={f.directions} disabled={!demo && (!(w.venue||w.link)||f.limit<2+Number(f.thanks))} onChange={e=>patch({directions:e.target.checked})}/>
+          </label>
+          {f.directions && <div className="fbReminderTime"><Choice aria-label="Días antes del evento" value={f.days} onChange={e=>patch({flowDays:+e.target.value})}>
+            {[1,3,7,10].map(n=><option key={n} value={n}>{n} {n===1?"día":"días"} antes</option>)}
+          </Choice></div>}
+        </div>
+        {(demo || w.entitlements?.eventDetails === true) && <label className="fbToggleRow"><span>Compartir detalles del evento<small>Complemento opcional</small></span>
+          <input type="checkbox" role="switch" checked={f.eventDetails} disabled={!demo && f.limit <= 1 + Number(f.thanks) + Number(f.directions)} onChange={e=>patch({sendEventDetails:e.target.checked})}/>
+        </label>}
+        {f.eventDetails && <div className="fbDetailFields"><label>Indicaciones de transporte<textarea value={draft.arrivalTransport || ""} onChange={e=>patch({arrivalTransport:e.target.value})}/></label>
+          <label>Recomendaciones<textarea value={draft.arrivalTips || ""} onChange={e=>patch({arrivalTips:e.target.value})}/></label></div>}
+      </section>
+    </div>
     <label>Vista previa para<Choice value={g.id||""} onChange={e=>guest(e.target.value)}>{!w.guests.length && <option value="">Ana Torres · Ejemplo</option>}{w.guests.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Choice></label>
     <div className="fbWorkspace"><div className="fbCanvas">{card("invite")}<div className="fbFork"><GitBranch size={16}/> Respuesta del invitado</div>
       <div className="fbBranches"><section><h3>Sin respuesta</h3>{f.rounds>0 && <small>En intervalos iguales antes del cierre de RSVP.</small>}{Array.from({length:demo?Math.max(2,f.rounds):f.rounds},(_,i)=><React.Fragment key={i}><ArrowDown size={18}/>{card("followup"+(i+1))}</React.Fragment>)}
