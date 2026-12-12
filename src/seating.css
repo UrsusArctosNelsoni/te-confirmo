@@ -26,3 +26,22 @@
 .floorInspector h3:not(:first-child){border-top:1px solid #d6dfd4;padding-top:16px;margin-top:8px}
 .floorInspector label{max-width:none}.floorStudio .floorInspector button{text-align:left}
 .floorStudio .floorInspector button:last-child:disabled{opacity:.5}
+
+.floorEventName {
+  margin-inline-start: auto;
+  max-width: min(34vw, 32rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .95rem;
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .floorStudio > header:has(.floorEventName) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .floorStudio > header > button { justify-self: start; }
+  .floorEventName { grid-area: 1 / 2; max-width: 46vw; }
+  .floorStudio > header > .floorZoom { justify-content: flex-end; }
+}
