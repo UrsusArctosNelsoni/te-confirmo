@@ -68,15 +68,26 @@ export function hasSpaceForNewItem(i, items) {
 export function defaultRoom(items){
   return {shape:"rectangle",width:Math.ceil(Math.max(800,...items.map(i=>i.x+footprint(i)[0]+20))/unit),depth:Math.ceil(Math.max(600,...items.map(i=>i.y+footprint(i)[1]+20))/unit),cutWidth:4,cutDepth:4};
 }
+export const roomShapes = {
+  rectangle: "Rectangular", square: "Cuadrado", oval: "Ovalado", circle: "Circular", L: "En L"
+};
+export const equalSides = shape => shape === "square" || shape === "circle";
+export const curvedRoom = shape => shape === "circle" || shape === "oval";
+export function insideRoom(r,x,y) {
+  const W=r.width*unit, H=r.depth*unit;
+  if(x<0 || y<0 || x>W || y>H) return false;
+  if(curvedRoom(r.shape)) return (2*x/W-1)**2 + (2*y/H-1)**2 <= 1 + 1e-12;
+  return r.shape!=="L" || x<=W-r.cutWidth*unit || y>=r.cutDepth*unit;
+}
 export function boundary(r){
   const w=r.width*unit,h=r.depth*unit;
   if(r.shape==="L"){const x=w-r.cutWidth*unit,y=r.cutDepth*unit;return `0,0 ${x},0 ${x},${y} ${w},${y} ${w},${h} 0,${h}`;}
   return `0,0 ${w},0 ${w},${h} 0,${h}`;
 }
 export function fits(i,r,x=i.x,y=i.y){
-  const [w,h]=footprint(i), W=r.width*unit,H=r.depth*unit,p=i.kind==="table"?8:0;
-  return x>=p && y>=p && x+w+p<=W && y+h+p<=H &&
-    (r.shape!=="L" || x+w+p<=W-r.cutWidth*unit || y-p>=r.cutDepth*unit);
+  const [w,h]=footprint(i), pad=i.kind==="table"?8:0;
+  return [[x-pad,y-pad],[x+w+pad,y-pad],[x-pad,y+h+pad],[x+w+pad,y+h+pad]]
+    .every(([px,py])=>insideRoom(r,px,py));
 }
 export function align(items,r){
   const result=new Map(),pending=items.filter(i=>i.kind==="table").sort((a,b)=>a.y-b.y||a.x-b.x);
