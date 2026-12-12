@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import "./template-choices.css";
 import MessageEditor from "./MessageEditor.jsx";
 import InvitationUpload from "./InvitationUpload.jsx";
@@ -240,11 +241,12 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             </>
           )}
           </>}
-          <fieldset className="tcChoiceGroup"><legend>Destinatario de prueba</legend>
-            <div className="tcRecipientChoices">{w.guests.length ? w.guests.map(x=><button type="button" key={x.id}
-              aria-pressed={person===x.id} onClick={()=>setPerson(x.id)}>{x.name}</button>) :
-              <button type="button" aria-pressed="true">María José · Ejemplo</button>}</div>
-          </fieldset>
+          <label>Destinatario de prueba
+            <Choice aria-label="Destinatario de prueba" value={g.id} onChange={e=>setPerson(e.target.value)} disabled={!w.guests.length}>
+              {w.guests.length ? w.guests.map(guest=><option key={guest.id} value={guest.id}>{guest.name}</option>) :
+                <option value={g.id}>María José · Ejemplo</option>}
+            </Choice>
+          </label>
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
