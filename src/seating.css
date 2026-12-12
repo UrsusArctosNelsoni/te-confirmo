@@ -2,7 +2,8 @@
 .floorStudio>header,.floorConfig{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;background:#fffefa;border-bottom:1px solid #d4dcd0}
 .floorStudio h2,.floorStudio h3,.floorStudio p{margin:0}.floorStudio h2{font-size:1.65rem}.floorStudio h3{font-size:1.08rem}.floorStudio small,.floorStudio aside p{font-size:.78rem;color:#586e60}.floorStudio header>div:last-child,.floorZoom{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.floorZoom{margin:auto}.floorZoom output{min-width:4ch;text-align:center}
 .floorStudio button{background:#fffefa;color:inherit;border:1px solid #cfdbce;border-radius:8px;padding:7px 9px;font:inherit;font-size:.83rem;cursor:pointer}.floorStudio button:hover,.floorStudio button[aria-pressed=true]{background:#edf4ea;border-color:#7e9b83}.floorStudio button:disabled{opacity:.55;cursor:default}
-.floorColumns{display:grid;grid-template-columns:clamp(155px,15vw,205px) minmax(0,1fr) clamp(160px,17vw,224px);height:clamp(480px,71dvh,850px)}
+.floorStudio{--floor-menu-width:clamp(155px,15vw,205px)}
+.floorColumns{display:grid;grid-template-columns:var(--floor-menu-width) minmax(0,1fr) clamp(160px,17vw,224px);height:clamp(480px,71dvh,850px)}
 .floorStudio aside{background:#fffefa;padding:14px 10px;overflow:auto;min-height:0;min-width:0}.floorPalette{border-right:1px solid #d4dcd0}.floorGuests{border-left:1px solid #d4dcd0}.floorStudio aside p{margin:4px 0 12px}
 .floorPalette details{border-top:1px solid #e1e7dd;padding:8px 0}.floorPalette summary{cursor:pointer;font-weight:650;padding:4px}.floorStudio label{display:grid;gap:4px;font-size:.78rem}.floorPalette label{margin:8px 0}.floorStudio input{width:100%;box-sizing:border-box;border:1px solid #cbd6c9;border-radius:7px;padding:7px;background:white;color:inherit}.floorConfig label{max-width:150px}
 .floorPalette details>button,.floorGuests>button{display:flex;align-items:center;gap:7px;width:100%;text-align:left;margin-top:6px;cursor:grab}.floorPalette details>button>svg:first-child{width:33px;height:33px;flex:none}.floorPalette details>button>svg:last-child{margin-left:auto;flex:none;color:#8e9e92}.floorStudio aside small{display:block}.floorGuests>input{margin-bottom:6px}.floorGuests button span{overflow-wrap:anywhere}
@@ -44,4 +45,19 @@
   .floorStudio > header > button { justify-self: start; }
   .floorEventName { grid-area: 1 / 2; max-width: 46vw; }
   .floorStudio > header > .floorZoom { justify-content: flex-end; }
+}
+
+@media (min-width: 761px) {
+  .floorStudio > header {
+    display: grid;
+    grid-template-columns: var(--floor-menu-width) auto minmax(max-content, 1fr) minmax(0, auto);
+    justify-content: stretch;
+    column-gap: 0;
+    padding-inline-start: 0;
+  }
+  .floorStudio > header > button {
+    justify-self: start;
+    margin-inline: 12px 6px;
+  }
+  .floorEventName { min-width: 0; }
 }
