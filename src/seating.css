@@ -61,3 +61,6 @@
   }
   .floorEventName { min-width: 0; }
 }
+
+.floorOutlineLabel { display: inline-flex; align-items: center; gap: .55rem; }
+.floorOutlineLabel svg { flex: none; }

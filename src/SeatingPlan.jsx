@@ -29,6 +29,18 @@ function SymbolShape({item,used=0,mini=false}){
   </g>;
 }
 
+const outlinePaths = {
+  rectangle: "M2 6h20v12H2z", square: "M4 4h16v16H4z",
+  oval: "M2 12a10 6 0 1 0 20 0a10 6 0 1 0 -20 0",
+  circle: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+  L: "M3 3h9v9h9v9H3z"
+};
+function outlineLabel({value,label}) {
+  return <span className="floorOutlineLabel"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={outlinePaths[value]} fill="#e7eee2" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
+  </svg>{label}</span>;
+}
+
 export default function SeatingPlan({w,save,onBack}){
   const items=objects(w), all=tables(w), room=w.seatingRoom || defaultRoom(items);
   const [settings,setSettings]=useState(false);
@@ -144,12 +156,12 @@ export default function SeatingPlan({w,save,onBack}){
     persist({...w,floorPlan:plan,tableDimensions:{...w.tableDimensions,[key]:dimensions}},"Medidas del tipo de mesa guardadas.");
     setResize(null);
   }
-  function changeRoom(e){
+  async function changeRoom(e){
     e.preventDefault();const r={...config};for(const k of ["width","depth","cutWidth","cutDepth"])r[k]=Number(r[k]);
     if(equalSides(r.shape)) r.depth=r.width;
     if(r.shape==="L" && (r.cutWidth>=r.width || r.cutDepth>=r.depth)){tell("El recorte debe ser menor que el ancho y el fondo.");return;}
-    if(items.some(i=>!fits(i,r))){tell("Hay elementos fuera de ese contorno. Muévelos antes de aplicar las medidas.");return;}
-    persist({...w,seatingRoom:r},"Dimensiones guardadas.");setConfig(null);view({zoom:1,x:0,y:0});
+    if(items.some(i=>!fits(i,r))){tell("Hay elementos fuera de ese contorno. Amplía las medidas o mueve los elementos hacia el centro.");return;}
+    if(await persist({...w,seatingRoom:r},"Dimensiones guardadas.")){setConfig(null);view({zoom:1,x:0,y:0});}
   }
   function tile(key,label,capacity){
     const proto=capacity?{kind:"table",shape:key,capacity}:{kind:key};const [x,y]=size(proto);
@@ -167,7 +179,7 @@ export default function SeatingPlan({w,save,onBack}){
       onPointerDown={e=>down(e)} onPointerMove={motion} onPointerUp={up} onLostPointerCapture={()=>{gesture.current=null;preview(null);}} onPointerCancel={()=>{gesture.current=null;preview(null);}}
       onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();let d;try{d=JSON.parse(e.dataTransfer.getData(transfer));}catch{return;}if(d.prototype)add(d.prototype,point(e.clientX,e.clientY));if(d.party){const id=e.target.closest("[data-table]")?.dataset.table;if(id)assign(d.party,id);else tell("Suelta la invitación sobre una mesa.");}}}>
       <defs><pattern id="venue-meter-grid" width={unit/4} height={unit/4} patternUnits="userSpaceOnUse"><rect width={unit/4} height={unit/4} fill="#fffefa"/><circle cx="5" cy="5" r=".65" fill="#bacbbd"/></pattern></defs>
-      <g ref={world} transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}><g fill="url(#venue-meter-grid)" stroke="#879a89" strokeWidth="2">{curvedRoom(room.shape) ? <ellipse cx={W/2} cy={H/2} rx={W/2} ry={H/2}/> : <polygon points={boundary(room)}/>}</g>
+      <g ref={world} transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}><g fill="url(#venue-meter-grid)" stroke="#879a89" strokeWidth="2">{room.shape==="circle" ? <circle cx={W/2} cy={H/2} r={W/2}/> : curvedRoom(room.shape) ? <ellipse cx={W/2} cy={H/2} rx={W/2} ry={H/2}/> : <polygon points={boundary(room)}/>}</g>
       {(ghost?[...items.filter(i=>i.id!==ghost.id),ghost]:items).map(i=>{const pos=ghost?.id===i.id?ghost:i;
         const [width,height]=size(pos),[boxW,boxH]=footprint(pos);
         return <g key={i.id} role="button" tabIndex="0" aria-label={i.kind==="table"?"Mesa "+i.number:i.kind} data-table={i.kind==="table"?i.id:undefined} className={"floorItem"+(selected===i.id?" chosen":"")+(ghost?.id===i.id && ghost.blocked?" blocked":"")}
@@ -177,8 +189,8 @@ export default function SeatingPlan({w,save,onBack}){
           return <g key={sx+","+sy} className="floorHandle" style={{cursor:sx===sy?"nwse-resize":"nesw-resize"}} transform={`translate(${sx<0?0:width} ${sy<0?0:height})`} onPointerDown={e=>down(e,i,[sx,sy])}><rect x="-6" y="-6" width="12" height="12" fill="transparent"/><rect x="-2.8" y="-2.8" width="5.6" height="5.6" rx=".8" fill="white" stroke="#326a50"/></g>;
         })}</g>;})}</g></svg>
       <div className="floorCaption">{ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":"Arrastra fuera del salón para retirar un elemento."}</div></div>
-    <aside className="floorGuests"><div className="floorSwitch"><button aria-pressed={!settings} onClick={()=>setSettings(false)}>Invitados</button><button aria-pressed={settings} onClick={()=>setSettings(true)}>Ajustes</button></div>{settings?<div className="floorInspector"><h3>Plano del salón</h3><div><button onClick={()=>setConfig(config?null:{...room})}>Medidas del salón</button><button disabled={busy||all.length<2} onClick={()=>{try{persist({...w,floorPlan:align(items,room)},"Mesas alineadas por filas.");}catch(e){tell(e.message);}}}>Autoalinear</button><button disabled={busy||all.length<2} onClick={()=>persist(renumber(w),"Mesas renumeradas.")}>Renumerar</button><button disabled={busy||!items.length} onClick={resetLayout}>Restablecer plano</button></div>    {config && <form className="floorConfig" onSubmit={changeRoom}><label>Contorno<Choice value={config.shape} onChange={e=>setConfig({...config,shape:e.target.value})}>{Object.entries(roomShapes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</Choice></label>
-      {Object.entries({width:config.shape==="circle"?"Diámetro (m)":config.shape==="square"?"Lado (m)":"Ancho (m)",...(!equalSides(config.shape) && {depth:"Fondo (m)"}),...(config.shape==="L" && {cutWidth:"Ancho del recorte (m)",cutDepth:"Fondo del recorte (m)"})}).map(([key,label])=><label key={key}>{label}<input type="number" required min=".1" max="500" step=".1" value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})}/></label>)}<button disabled={busy}>Aplicar medidas</button></form>}
+    <aside className="floorGuests"><div className="floorSwitch"><button aria-pressed={!settings} onClick={()=>setSettings(false)}>Invitados</button><button aria-pressed={settings} onClick={()=>setSettings(true)}>Ajustes</button></div>{settings?<div className="floorInspector"><h3>Plano del salón</h3><div><button onClick={()=>{tell("");setConfig(config?null:{...room});}}>Medidas del salón</button><button disabled={busy||all.length<2} onClick={()=>{try{persist({...w,floorPlan:align(items,room)},"Mesas alineadas por filas.");}catch(e){tell(e.message);}}}>Autoalinear</button><button disabled={busy||all.length<2} onClick={()=>persist(renumber(w),"Mesas renumeradas.")}>Renumerar</button><button disabled={busy||!items.length} onClick={resetLayout}>Restablecer plano</button></div>    {config && <form className="floorConfig" onSubmit={changeRoom}><label>Contorno<Choice renderLabel={outlineLabel} value={config.shape} onChange={e=>setConfig({...config,shape:e.target.value})}>{Object.entries(roomShapes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</Choice></label>
+      {Object.entries({width:config.shape==="circle"?"Diámetro (m)":config.shape==="square"?"Lado (m)":"Ancho (m)",...(!equalSides(config.shape) && {depth:"Fondo (m)"}),...(config.shape==="L" && {cutWidth:"Ancho del recorte (m)",cutDepth:"Fondo del recorte (m)"})}).map(([key,label])=><label key={key}>{label}<input type="number" required min=".1" max="500" step=".1" value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})}/></label>)}<button disabled={busy}>Aplicar medidas</button>{notice && <small>{notice}</small>}</form>}
 <h3>Selección</h3>{item?<><strong>{item.kind==="table"?"Mesa "+item.number:item.kind}</strong>{item.kind==="table" && <label>Orientación de la mesa
       <select disabled={busy} value={item.angle||0} onChange={e=>rotateTable(item,Number(e.target.value))}>
         {Array.from({length:24},(_,i)=><option key={i} value={i*15}>{i*15}°</option>)}
