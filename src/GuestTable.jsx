@@ -8,10 +8,10 @@ import { db } from "./store.js";
 import { plan } from "./schedule.js";
 import "./guest-table.css";
 
-const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["table","Mesa"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"]];
+const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["table","Mesa"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"],["diet","Dieta"]];
 const labels = { queued:"Programada", processing:"En proceso", accepted:"Enviada", sent:"Enviada", delivered:"Entregada", read:"Leída", failed:"Falló", uncertain:"Verificar envío", skipped:"Omitida", demo:"Envío simulado" };
-const blank = { given:"",family:"",phone:"",seats:"1" };
-const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const blank = { given:"",family:"",phone:"",seats:"1",diet:"" };
+const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const collator = new Intl.Collator("es-MX", { numeric:true, sensitivity:"base" });
 
 async function campaign(id, payload) {
@@ -25,7 +25,7 @@ async function campaign(id, payload) {
 }
 
 export default function GuestTable({ w, save, cloud, notify, reload, packages, edit }) {
-  const [search, setSearch] = useState(""), [rsvp, setRsvp] = useState(""), [delivery, setDelivery] = useState("");
+  const [filters, setFilters] = useState({});
   const [sort, setSort] = useState({ key:"", dir:1 }), [draft, setDraft] = useState(null), [error, setError] = useState("");
   const [ledger, setLedger] = useState(null), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
   const [cell,setCell]=useState(null), [cellError,setCellError]=useState("");
@@ -50,13 +50,39 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     free--; reserved.add(g.phone); return true;
   });
   const tableList=tables(w);
-  const rows = w.guests.map(g => {
+  const guestRows = w.guests.map(g => {
     const parts = g.firstName ? g : splitName(g.name || "");
     return { ...g, original:g, table:tableList.find(t=>t.id===g.tableId)?.number, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
       family:[parts.firstSurname,parts.secondSurname].filter(Boolean).join(" "),
       delivery:states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
-  }).filter(g => (!rsvp || rsvp === g.status) && (!delivery || delivery === g.delivery) &&
-    (normalize([g.name,g.phone,displayPhone(g.phone),g.email].join(" ")).includes(normalize(search)) || (/^[+\d\s().-]+$/.test(search) && g.phone.includes(search.replace(/[^\d]/g,"")))));
+  });
+  const options = {
+    table: [["none","Sin asignar"], ...tableList.map(t=>[String(t.number),"Mesa "+t.number])],
+    status: [...new Set(guestRows.map(g=>g.status).filter(Boolean))].sort(collator.compare).map(v=>[v,v]),
+    delivery: [...new Set(guestRows.map(g=>g.delivery))].sort(collator.compare).map(v=>[v,v])
+  };
+  const rows = guestRows.filter(row => Object.entries(filters).every(([key,value]) => {
+    if (!value) return true;
+    if (key === "table") return String(row.table ?? "none") === value;
+    if (options[key] || key === "seats" || key === "confirmed") return String(row[key] ?? 0) === value;
+    if (key === "phone") {
+      const digits = value.replace(/\D/g,"");
+      return normalize(row.email).includes(normalize(value)) ||
+        (!!digits && /^[+\d\s().-]+$/.test(value) && row.phone.replace(/\D/g,"").includes(digits));
+    }
+    return normalize(row[key]).includes(normalize(value).trim());
+  }));
+  function columnFilter(key,label) {
+    const props = {
+      className:"guestColumnFilter", "aria-label":"Filtrar por "+label,
+      value:filters[key] || "", onChange:e=>setFilters({...filters,[key]:e.target.value})
+    };
+    if (options[key]) return <select {...props}><option value="">Todos</option>
+      {options[key].map(([v,text])=><option key={v} value={v}>{text}</option>)}</select>;
+    const numeric = key==="seats" || key==="confirmed";
+    return <input {...props} type={numeric?"number":"search"} min={numeric?0:undefined}
+      placeholder={numeric?"N.º":key==="phone"?"Tel. o correo":"Buscar"}/>;
+  }
   if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
   function startEdit(row,key){
     if(busy)return;
@@ -82,6 +108,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
             guest.releasedSeatNumbers=guest.releasedSeatNumbers.filter(n=>n<=seats);
             if(!partySize(guest)){guest.tableId=null;guest.releasedSeatNumbers=[];}
           }
+        }else if(key==="diet"){
+          guest.diet=value;
         }else if(key==="phone"){
           guest.phone=normalizePhone(value);
           if(!guest.phone)throw Error("Revisa el teléfono y el código de país.");
@@ -104,7 +132,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     return <form className="inlineGuestEdit" onSubmit={e=>commitCell(e,row,key)} onKeyDown={e=>{if(e.key==="Escape"&&!busy)setCell(null);}}>
       {key==="table"?<select autoFocus name="value" aria-label={label} defaultValue={row.tableId||""}>
         <option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</select>:
-        <input autoFocus name="value" aria-label={label} type={key==="seats"?"number":key==="phone"?"tel":"text"} min={1} max={999} defaultValue={row[key]} required={key!=="family"}/>}
+        <input autoFocus name="value" aria-label={label} type={key==="seats"?"number":key==="phone"?"tel":"text"} min={1} max={999} defaultValue={row[key]} required={key!=="family" && key!=="diet"}/>}
       <button type="submit" disabled={busy} aria-label="Guardar cambio"><Check size={16}/></button>
       <button type="button" disabled={busy} aria-label="Cancelar edición" onClick={()=>setCell(null)}><X size={16}/></button>
       {cellError && <small role="alert">{cellError}</small>}
@@ -116,10 +144,10 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       { name:0,surname:1,phone:2,seats:3 },w.guests)[0];
     if (!draft.given.trim() || problem) { setError(!draft.given.trim() ? "Escribe el nombre del invitado." : problem === "Revisa el teléfono" ? "Escribe 10 dígitos de México o un número internacional con + y código de país." : problem); return; }
     const parts = splitName(draft.given, draft.family || "—");
-    Object.assign(g,parts,{firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
+    Object.assign(g,parts,{diet:draft.diet.trim(),firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
     setBusy(true);
     try { if (await save({...w,guests:[g,...w.guests]})) {
-      setDraft(null); setError(""); setSearch(""); setRsvp(""); setDelivery(""); setSort({key:"",dir:1});
+      setDraft(null); setError(""); setFilters({}); setSort({key:"",dir:1});
     } } finally { setBusy(false); }
   }
   async function removeGuest(g) {
@@ -152,16 +180,14 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     <div className="actions"><button onClick={() => { setError(""); setDraft(draft || {...blank}); }}><Plus size={15}/> Nuevo invitado</button>
       <button disabled={busy || !targets.length} onClick={() => setConfirm(true)}>Enviar pendientes ({targets.length})</button>
       <small>{remaining == null ? "Consultando saldo…" : remaining+" invitaciones disponibles"}</small>
+      <button onClick={async()=>{await reload(); await refresh();}}>Actualizar</button>
+      {Object.values(filters).some(Boolean) && <button onClick={()=>setFilters({})}>Limpiar filtros</button>}
       {remaining === 0 && <button onClick={packages}>Ver paquete</button>}
     </div>
     {confirm && <div className="actions"><span>{cloud ? "Confirmo que tengo permiso para contactar a" : "Simular el envío a"} {targets.length} destinatarios pendientes.</span>
       <button disabled={busy || !targets.length} onClick={send}>{cloud ? "Confirmar y programar" : "Simular envío"}</button><button disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button></div>}
-    <div className="guestFilters"><input aria-label="Buscar invitados" placeholder="Buscar nombre, teléfono o correo" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <Choice aria-label="Filtrar por respuesta" value={rsvp} onChange={e=>setRsvp(e.target.value)}><option value="">Todas las respuestas</option>{["Pendiente","Confirmado","Declinado","Revisar"].map(v=><option key={v}>{v}</option>)}</Choice>
-      <Choice aria-label="Filtrar por envío" value={delivery} onChange={e=>setDelivery(e.target.value)}><option value="">Todos los envíos</option>{[...new Set(["Sin enviar",...Object.values(labels),"Sin verificar"])].map(v=><option key={v}>{v}</option>)}</Choice>
-      <button onClick={async()=>{await reload(); await refresh();}}>Actualizar</button></div>
-    <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
-      <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button></th>)}<th>Acciones</th></tr></thead>
+    <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
+      <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button>{columnFilter(key,label)}</th>)}<th scope="col">Acciones</th></tr></thead>
     <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
       {["given","family","phone"].map((key,i) => <td key={key}>
         <input className="guestCellEditor" aria-label={columns[i][1]}
@@ -173,20 +199,20 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
         {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</Choice></td>
-      <td/><td>Sin enviar</td><td>Pendiente</td><td>0</td>
+      <td/><td>Sin enviar</td><td>Pendiente</td><td>0</td><td><input className="guestCellEditor" aria-label="Dieta" value={draft.diet} onChange={e=>setDraft({...draft,diet:e.target.value})}/></td>
       <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
-    </tr>{error && <tr className="guestDraft"><td colSpan={9}><strong role="alert">{error}</strong></td></tr>}</>}
+    </tr>{error && <tr className="guestDraft"><td colSpan={columns.length+1}><strong role="alert">{error}</strong></td></tr>}</>}
     {rows.map(g=><tr key={g.id}>{columns.map(([key,label])=>{
       if(cell?.id===g.id && cell.key===key)return <td key={key}>{cellEditor(g,key,label)}</td>;
       const editable=key!=="delivery";
       return <td key={key} className={[key==="phone"?"guestPhone":"",editable?"editableGuestCell":""].join(" ")}
         tabIndex={editable?0:undefined} aria-label={editable?label+" de "+g.name:undefined}
-        title={editable?"Doble clic para editar":undefined}
+        title={key==="diet" && g.diet ? g.diet : editable?"Doble clic para editar":undefined}
         onDoubleClick={editable?()=>startEdit(g,key):undefined}
         onPointerUp={editable?e=>{if(e.pointerType==="touch")startEdit(g,key);}:undefined}
         onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key);}}:undefined}>
-        {key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
+        {key==="diet"?<span className="guestDiet">{g.diet}</span>:key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
           key==="given"?<strong>{g.given}</strong>:key==="phone"?displayPhone(g.phone):g[key]??""}
       </td>;})}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
     </tr>)}</tbody></table></div>

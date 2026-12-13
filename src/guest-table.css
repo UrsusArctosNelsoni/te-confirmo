@@ -1,4 +1,4 @@
-.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestFilters{display:flex;gap:.5rem;flex-wrap:wrap}.guestFilters input{flex:2 1 14rem}.guestFilters select{width:auto;flex:1 1 10rem}.guestGrid .tableWrap{overflow:auto}.guestGrid table{min-width:760px}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
+.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestGrid .tableWrap{overflow:auto}.guestGrid table{min-width:760px}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
 
 .guestDraft > td {background:#f1f2ee}
 .guestGrid .guestCellEditor,.guestGrid .guestSeatPicker {display:block;width:100%;min-width:0;background:transparent;border:0;border-radius:0;box-shadow:none;color:inherit;padding:.35rem 0;font:inherit}
@@ -26,3 +26,14 @@
 .editableGuestCell{cursor:text}.editableGuestCell:hover,.editableGuestCell:focus-visible{background:#f1f5ed}
 .inlineGuestEdit{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}.inlineGuestEdit input,.inlineGuestEdit select{flex:1 1 7rem}
 .guestGrid .inlineGuestEdit button{padding:.3rem}.inlineGuestEdit small{flex-basis:100%;color:#893f35}
+
+.guestGrid th { vertical-align: top; text-align: left; }
+.guestGrid th .guestColumnFilter {
+  display: block; box-sizing: border-box; width: 0; min-width: 100%;
+  height: 32px; margin: 4px 0 0; padding: 3px 6px;
+  background: white; color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; line-height: 1.2;
+  font-family: inherit; font-size: .8rem; font-weight: 400;
+}
+.guestGrid th:has(.guestColumnFilter) { min-width: 5rem; }
+.guestDiet { display: block; max-width: 14ch; overflow-wrap: anywhere; }
