@@ -244,7 +244,8 @@ function Importer({ w, save, close }) {
     () => (rows ? review(rows.slice(1), map, w.guests) : []),
     [rows, map, w.guests],
   );
-  const valid = data.filter((x) => !x.error);
+  const valid = data.filter(x => !x.error || x.error === "Revisa el teléfono");
+  const flagged = valid.filter(x => x.phoneIssue);
   return (
     <Dialog title="Importar invitados" close={close}>
       {!rows ? (
@@ -320,8 +321,7 @@ function Importer({ w, save, close }) {
       ) : (
         <>
           <p>
-            Relaciona las columnas. Los teléfonos repetidos o inválidos quedan
-            fuera de la importación.
+            Sin país ni prefijo, los números de 10 dígitos se interpretan como mexicanos (+52). Para otros países, incluye el prefijo internacional o asigna la columna País del teléfono.
           </p>
           <div className="formGrid">
             {Object.entries(fields).map(([k, label]) => (
@@ -346,7 +346,8 @@ function Importer({ w, save, close }) {
               </label>
             ))}
           </div>
-          {valid.length < data.length && <p role="status">{data.length - valid.length} filas omitidas · {Array.from(new Set(data.filter(row => row.error).map(row => row.error))).join(", ")}</p>}
+          {flagged.length > 0 && <details><summary>{flagged.length} teléfonos por revisar · envío bloqueado</summary>{flagged.map(x=><p key={x.line}>{x.g.name} · {x.g.phone || "Sin teléfono"} · {x.phoneIssue}</p>)}</details>}
+          {valid.length < data.length && <p role="status">{data.length - valid.length} filas omitidas · {Array.from(new Set(data.filter(row => row.error && row.error !== "Revisa el teléfono").map(row => row.error))).join(", ")}</p>}
           <button className="plain" onClick={() => R(null)}>
             Elegir otro archivo
           </button>
