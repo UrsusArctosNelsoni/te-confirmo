@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.80.0",
+    "libphonenumber-js": "1.13.18",
     "lucide-react": "^0.468.0",
     "papaparse": "^5.5.3",
     "react": "^19.1.0",

@@ -37,3 +37,7 @@
 }
 .guestGrid th:has(.guestColumnFilter) { min-width: 5rem; }
 .guestDiet { display: block; max-width: 14ch; overflow-wrap: anywhere; }
+
+.guestPhone small {display:block;font-size:.75rem;}
+.phoneWarning {color:#895421;white-space:normal;max-width:26ch;}
+.phoneRegion {color:var(--muted);}

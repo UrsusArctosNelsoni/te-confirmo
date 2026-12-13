@@ -1,3 +1,5 @@
+import {checkPhone, normalizePhone} from "./phone.js";
+export {normalizePhone} from "./phone.js";
 export const templates = [
   [
     "Clásica",
@@ -138,13 +140,6 @@ export function invite(w, g) {
   const fields = messageFields(w, g, "invite");
   return invitationText(w).replace(/\{(\w+)\}/g, (token,key) => fields[key] ?? token);
 }
-export function normalizePhone(value) {
-  let n = String(value ?? "").replace(/[\s.()\-]/g, "");
-  if (/^\d{10}$/.test(n)) return "+52" + n;
-  if (/^\+?521\d{10}$/.test(n)) return "+52" + n.slice(-10);
-  if (/^52\d{10}$/.test(n)) return "+" + n;
-  return /^\+[1-9]\d{7,14}$/.test(n) ? n : "";
-}
 export function displayPhone(value) {
   const number = normalizePhone(value);
   if (/^\+52\d{10}$/.test(number)) {
@@ -162,6 +157,7 @@ export const fields = {
   surname: "Apellidos",
   email: "Correo electrónico",
   phone: "WhatsApp",
+  phoneCountry: "País del teléfono (opcional)",
   seats: "Lugares reservados",
   diet: "Alimentación",
   ride: "Transporte",
@@ -177,6 +173,7 @@ const aliases = {
   ],
   email: ["email", "email address", "e-mail", "correo", "correo electronico"],
   surname: ["apellidos", "apellido", "last name", "surname"],
+  phoneCountry: ["pais del telefono","phone country","pais del numero"],
   phone: [
     "telefono",
     "celular",
@@ -286,7 +283,7 @@ export function splitName(raw, suppliedSurname = "") {
 export const greetingName = (g) =>
   [g.firstName, g.additionalNames].filter(Boolean).join(" ") || g.name;
 export function review(rows, map, existing = [], corrections = {}) {
-  const seen = new Set(existing.map((g) => g.phone));
+  const seen = new Set(existing.map((g) => normalizePhone(g.phone)).filter(Boolean));
   return rows.map((row, i) => {
     const get = (k) => String(row[map[k]] ?? "").trim();
     const originalName = [get("name"), get("surname")]
@@ -300,19 +297,20 @@ export function review(rows, map, existing = [], corrections = {}) {
         .map((x) => x.trim())
         .filter(Boolean)
         .join(" "),
-      phone = normalizePhone(get("phone")),
+      phoneCountry = get("phoneCountry"),
+      checkedPhone = checkPhone(get("phone"),phoneCountry),
+      phone = checkedPhone.number,
       seats = Number(get("seats") || 1);
     const error = !name
       ? "Falta nombre"
-      : !phone
-        ? "Revisa el teléfono"
-        : !Number.isSafeInteger(seats) || seats < 1 || seats > 999
+      : !Number.isSafeInteger(seats) || seats < 1 || seats > 999
           ? "Revisa los lugares"
-          : seen.has(phone)
+          : phone && seen.has(phone)
             ? "Teléfono duplicado"
-            : "";
+            : !phone ? "Revisa el teléfono" : "";
     if (!error) seen.add(phone);
     return {
+      phoneIssue: checkedPhone.error,
       line: i + 2,
       error,
       g: {
@@ -321,7 +319,8 @@ export function review(rows, map, existing = [], corrections = {}) {
         originalName,
         ...parts,
         email: get("email"),
-        phone,
+        phone: phone || get("phone"),
+        phoneCountry,
         seats,
         diet: get("diet"),
         ride: get("ride"),
@@ -367,7 +366,7 @@ export function sample() {
   w.guests = names.map((name, i) => ({
     id: uid(),
     name,
-    phone: "+52000000000" + i,
+    phone: "+1202555010" + i,
     seats: i === 2 ? 4 : 2,
     confirmed: i < 3 ? 2 : 0,
     status: i < 3 ? "Confirmado" : i === 7 ? "Declinado" : "Pendiente",

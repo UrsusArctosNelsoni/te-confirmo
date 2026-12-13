@@ -1,3 +1,4 @@
+import {checkPhone,sendablePhone} from "./phone.js";
 import SeatReview from "./SeatReview.jsx";
 import {tables,assignParty,partySize} from "./seating.js";
 import Choice from "./Choice.jsx";
@@ -44,7 +45,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   const reserved = new Set(ledger?.reservedPhones || []);
   let free = remaining || 0;
   const targets = w.guests.filter(g => {
-    if (!states || states[g.id] || g.status !== "Pendiente") return false;
+    if (!sendablePhone(g) || !states || states[g.id] || g.status !== "Pendiente") return false;
     if (reserved.has(g.phone)) return true;
     if (free <= 0) return false;
     free--; reserved.add(g.phone); return true;
@@ -52,7 +53,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   const tableList=tables(w);
   const guestRows = w.guests.map(g => {
     const parts = g.firstName ? g : splitName(g.name || "");
-    return { ...g, original:g, table:tableList.find(t=>t.id===g.tableId)?.number, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
+    return { ...g, phoneCheck:checkPhone(g.phone,g.phoneCountry), original:g, table:tableList.find(t=>t.id===g.tableId)?.number, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
       family:[parts.firstSurname,parts.secondSurname].filter(Boolean).join(" "),
       delivery:states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
   });
@@ -68,7 +69,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     if (key === "phone") {
       const digits = value.replace(/\D/g,"");
       return normalize(row.email).includes(normalize(value)) ||
-        (!!digits && /^[+\d\s().-]+$/.test(value) && row.phone.replace(/\D/g,"").includes(digits));
+        (!!digits && /^[+\d\s().-]+$/.test(value) && String(row.phone ?? "").replace(/\D/g,"").includes(digits));
     }
     return normalize(row[key]).includes(normalize(value).trim());
   }));
@@ -111,8 +112,10 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
         }else if(key==="diet"){
           guest.diet=value;
         }else if(key==="phone"){
-          guest.phone=normalizePhone(value);
-          if(!guest.phone)throw Error("Revisa el teléfono y el código de país.");
+          guest.phoneCountry=String(new FormData(e.currentTarget).get("phoneCountry") || "").trim();
+          const checked=checkPhone(value,guest.phoneCountry);
+          guest.phone=checked.number;
+          if(!guest.phone)throw Error(checked.error);
           if(w.guests.some(g=>g.id!==row.id && normalizePhone(g.phone)===guest.phone))throw Error("Teléfono duplicado.");
         }else{
           const given=key==="given"?value:row.given, family=key==="family"?value:row.family;
@@ -133,6 +136,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       {key==="table"?<select autoFocus name="value" aria-label={label} defaultValue={row.tableId||""}>
         <option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</select>:
         <input autoFocus name="value" aria-label={label} type={key==="seats"?"number":key==="phone"?"tel":"text"} min={1} max={999} defaultValue={row[key]} required={key!=="family" && key!=="diet"}/>}
+      {key==="phone" && <input aria-label="País del teléfono" name="phoneCountry" placeholder="País (opcional)" defaultValue={row.phoneCountry || ""}/>}
       <button type="submit" disabled={busy} aria-label="Guardar cambio"><Check size={16}/></button>
       <button type="button" disabled={busy} aria-label="Cancelar edición" onClick={()=>setCell(null)}><X size={16}/></button>
       {cellError && <small role="alert">{cellError}</small>}
@@ -140,9 +144,9 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   }
   async function add() {
     if (!draft || busy) return;
-    const { g, error:problem } = review([[draft.given,draft.family,draft.phone,draft.seats]],
-      { name:0,surname:1,phone:2,seats:3 },w.guests)[0];
-    if (!draft.given.trim() || problem) { setError(!draft.given.trim() ? "Escribe el nombre del invitado." : problem === "Revisa el teléfono" ? "Escribe 10 dígitos de México o un número internacional con + y código de país." : problem); return; }
+    const { g, error:problem } = review([[draft.given,draft.family,draft.phone,draft.seats,draft.phoneCountry]],
+      { name:0,surname:1,phone:2,seats:3,phoneCountry:4 },w.guests)[0];
+    if (!draft.given.trim() || (problem && problem!=="Revisa el teléfono")) { setError(!draft.given.trim() ? "Escribe el nombre del invitado." : problem); return; }
     const parts = splitName(draft.given, draft.family || "—");
     Object.assign(g,parts,{diet:draft.diet.trim(),firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
     setBusy(true);
@@ -194,7 +198,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
           placeholder={key === "phone" ? "+52 55 1234 5678" : columns[i][1]} autoFocus={i===0}
           required={key!=="family"} type={key==="phone" ? "tel":"text"}
           value={draft[key]} onChange={e=>{setError("");setDraft({...draft,[key]:e.target.value});}}
-          onBlur={key==="phone" ? () => setDraft(current=>current && ({...current,phone:displayPhone(current.phone)})) : undefined}/>
+          />
+        {key==="phone" && <><input aria-label="País del teléfono" placeholder="País (opcional)" value={draft.phoneCountry || ""} onChange={e=>setDraft({...draft,phoneCountry:e.target.value})}/><small>{draft.phone ? (checkPhone(draft.phone,draft.phoneCountry).error || checkPhone(draft.phone,draft.phoneCountry).label) : "Sin prefijo se asume México."}</small></>}
       </td>)}
       <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
@@ -213,7 +218,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
         onPointerUp={editable?e=>{if(e.pointerType==="touch")startEdit(g,key);}:undefined}
         onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key);}}:undefined}>
         {key==="diet"?<span className="guestDiet">{g.diet}</span>:key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
-          key==="given"?<strong>{g.given}</strong>:key==="phone"?displayPhone(g.phone):g[key]??""}
+          key==="given"?<strong>{g.given}</strong>:key==="phone"?<>{displayPhone(g.phone)}<small className={g.phoneCheck.error || !sendablePhone(g) ? "phoneWarning":"phoneRegion"}>{g.phoneCheck.error ? "⚠ "+g.phoneCheck.error : !sendablePhone(g) ? "⚠ Revisa y guarda el número internacional." : g.phoneCheck.label}</small></>:g[key]??""}
       </td>;})}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
     </tr>)}</tbody></table></div>
     {!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}

@@ -1,3 +1,4 @@
+import {sendablePhone} from "../src/phone.js";
 import { templates } from "../src/model.js";
 import { admin, enabled, checked, plan, payload } from "../server/common.js";
 import { purchase } from "../server/billing.js";
@@ -76,6 +77,7 @@ export default async function handler(req, res) {
         return res.status(409).json({ error: "Actualiza la lista y revisa el saldo del paquete." });
       w = { ...w, guests };
     }
+    if (w.guests.some(g=>g.status!=="Declinado" && !sendablePhone(g))) return res.status(400).json({error:"Corrige los teléfonos marcados antes de programar el envío."});
     const jobs = plan(w);
     if (!jobs.length)
       return res.status(400).json({ error: "No hay invitaciones elegibles." });

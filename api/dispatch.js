@@ -1,3 +1,4 @@
+import {sendablePhone} from "../src/phone.js";
 import {flowSettings} from "../src/flow.js";
 import { stageMessage } from "../src/journey.js";
 import { admin, enabled, checked, payload } from "../server/common.js";
@@ -38,7 +39,7 @@ export default async function handler(req, res) {
           (j.kind === "directions" ? w.date : w.deadline) + "T23:59:59-06:00",
         );
         if (
-          !g ||
+          !g || !sendablePhone(g) ||
           g.phone !== j.phone ||
           stop ||
           Date.now() > +end ||
