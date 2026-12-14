@@ -1,4 +1,4 @@
-import {endings,endingFor,defaultEnding,withEnding} from "./message-ending.js";
+import {thanksClosings,endings,endingFor,defaultEnding,withEnding} from "./message-ending.js";
 import {LogisticsField} from "./EventLogistics.jsx";
 import {detailFields,detailValues,detailNotes,detailError,detailStarters} from "./event-details.js";
 import EventDetailContent from "./EventDetailContent.jsx";
@@ -216,7 +216,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
               const v=e.target.value;setCustom(v==="custom");setEnding(v==="custom"?"":v);
             }}>
               <option value="">Sin mensaje de cierre</option>
-              {choices.map(text=><option key={text} value={text}>{text}</option>)}
+              {choices.map(text=><option key={text} value={text}>{stage==="thanks" ? thanksClosings.get(text) : text}</option>)}
               <option value="custom">Escribir mi propio cierre</option>
             </select>
           </label>
