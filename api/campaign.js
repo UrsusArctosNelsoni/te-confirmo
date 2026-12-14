@@ -34,7 +34,7 @@ export default async function handler(req, res) {
       res.setHeader("Cache-Control","private, no-store");
       const count=()=>db.from("jobs").select("id",{count:"exact",head:true}).eq("wedding",id);
       const results=await Promise.all([
-        count().in("state",["failed","uncertain","skipped"]),
+        count().in("state",["failed","uncertain","skipped"]).or('detail.is.null,detail.neq."Seguimiento manual (EE. UU.)"'),
         count().eq("kind","invite").in("state",["sent","delivered","read"])
       ]);
       for(const result of results)if(result.error)throw result.error;
