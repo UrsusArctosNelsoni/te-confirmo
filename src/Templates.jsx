@@ -201,7 +201,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     <Dialog title={(isInvite ? templates : stages[stage].options)[index][0]} close={close}>
       <div className="templateEditor">
         <div>
-          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError}/>
+          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard}/>
           {isDetails && Object.entries(detailFields).filter(([key])=>copy.includes("{"+key+"}")).map(([key,label])=>
             <label key={key}>{label}<input type={key==="mapa"?"url":"text"} value={fieldValues[key] || ""} onChange={e=>setFields({...fields,[key]:e.target.value})}
               placeholder={({iglesia:"Ej. Parroquia de San José",hora_misa:"Ej. 12:00 p. m.",direccion_iglesia:"Calle, número y ciudad",recinto:"Ej. Hacienda Santa Rosa",hora_recepcion:"Ej. 2:00 p. m.",salida:"Ej. Atrio de la iglesia",hora_salida:"Ej. 1:30 p. m.",mapa:"https://…"})[key]}/></label>)}

@@ -7,3 +7,6 @@
 .templateCopyInfo {gap:1rem; align-items:baseline}
 .templateCopyInfo small:last-child {white-space:nowrap}
 .movingMessageField .messagePalette {outline:2px dashed #53815b;outline-offset:2px}
+
+.messageEditorHeading {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem}
+.messageEditorHeading button {font-size:.85rem; padding:.35rem .65rem}

@@ -1,4 +1,4 @@
-import React, {useId, useLayoutEffect, useRef} from "react";
+import React, {useId, useLayoutEffect, useRef, useState} from "react";
 import {customFields} from "./model.js";
 import "./message-editor.css";
 
@@ -25,9 +25,10 @@ function read(node) {
   return text;
 }
 
-export default function MessageEditor({stage,value,change,error}) {
+export default function MessageEditor({stage,value,change,error,original}) {
   const root = useRef(null), saved = useRef(null), dragging = useRef(null), last = useRef(null);
   const id = useId(), fields = customFields[stage];
+  const [resetVersion,setResetVersion]=useState(0);
   useLayoutEffect(() => {
     if (last.current === value) return;
     const editor = root.current;
@@ -38,7 +39,7 @@ export default function MessageEditor({stage,value,change,error}) {
     }
     saved.current = null;
     last.current = value;
-  },[value,fields]);
+  },[value,fields,resetVersion]);
 
   function rangeInside() {
     const selection = window.getSelection();
@@ -117,7 +118,15 @@ export default function MessageEditor({stage,value,change,error}) {
     dragging.current = null;
   }
   return <section className="templateCopy" onDragStart={start} onDragEnd={e=>{dragging.current=null;e.currentTarget.classList.remove("movingMessageField");}}>
-    <b id={id}>Texto del mensaje</b>
+    <div className="messageEditorHeading">
+      <b id={id}>Texto del mensaje</b>
+      <button type="button" onClick={()=>{
+        last.current=null;
+        dragging.current=null;
+        change(original);
+        setResetVersion(version=>version+1);
+      }}>Restablecer texto original</button>
+    </div>
     <div className="messageBody" ref={root} contentEditable suppressContentEditableWarning
       role="textbox" aria-multiline="true" aria-labelledby={id} aria-describedby={id+"Help"} aria-invalid={!!error}
       onInput={sync} onKeyUp={remember} onMouseUp={remember} onBlur={remember}
