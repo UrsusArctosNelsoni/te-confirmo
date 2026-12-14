@@ -73,3 +73,26 @@ dialog:has(.fbTrialControls) .tcPreview {
 .tcPreview .replyKeys button { padding:1.6cqw .5cqw; white-space:nowrap; min-width:0; }
 .tcPreview .tcPreviewFlow { padding:2.3cqw; }
 .tcPreview .tcPreviewDay,.tcPreview .bubble>span { font-size:2.8cqw; }
+
+.tcPreviewScreen { position:relative; }
+.tcSurveyThread { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+.tcSurveyThread .tcListMessage { margin:1.5cqw 0; }
+.tcSurveyThread .tcListMessage p { white-space:pre-wrap; }
+.tcListMessage small,.tcSurveyThread time { color:#667781; font-size:3cqw; font-weight:400; }
+.tcSurveyThread time { display:block; text-align:right; line-height:1.2; }
+.tcSurveyThread .tcListAction { display:flex; justify-content:center; align-items:center; gap:1.4cqw; width:100%; background:white; color:#008069; border:0; border-radius:0; border-top:1px solid #e4e6e7; margin-top:1.4cqw; padding:2cqw 0 .6cqw; font-weight:600; font-family:inherit; font-size:4cqw; }
+.tcListAction svg,.tcListSheet svg { width:4.5cqw; height:4.5cqw; }
+.tcListAnswer blockquote { background:#0000000b; border:0; border-inline-start:3px solid #008069; border-radius:1.2cqw; margin:0 0 1cqw; padding:1cqw 2cqw; font-size:3.4cqw; }
+.tcListAnswer blockquote b { color:#007765; }
+.tcListAnswer blockquote div { overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.tcListAnswer time svg { color:#379dd5; width:3.5cqw; height:3.5cqw; vertical-align:middle; }
+.tcListBackdrop { position:absolute; inset:0; z-index:5; background:#0005; display:flex; align-items:flex-end; }
+.tcListSheet { width:100%; box-sizing:border-box; max-height:90%; overflow:auto; background:#fafafa; border-radius:4cqw 4cqw 0 0; padding:2cqw 3cqw 5cqw; color:#111b21; font:400 4cqw/1.35 -apple-system,BlinkMacSystemFont,sans-serif; }
+.tcListSheet header { position:relative; display:grid; place-items:center; min-height:10cqw; background:transparent; }
+.tcListSheet button { font:inherit; color:inherit; background:white; border:0; }
+.tcListSheet header button { position:absolute; inset-inline-start:0; padding:1.5cqw; background:transparent; }
+.tcListRows small { display:block; margin:3cqw 1.5cqw 1cqw; color:#667781; }
+.tcListRows button { display:flex; align-items:center; justify-content:space-between; width:100%; padding:2.8cqw; border-radius:0; border-bottom:1px solid #eee; }
+.tcListRows svg { color:#008069; }
+.tcListSheet .tcListSend { width:100%; margin-top:3cqw; padding:2.5cqw; background:#008069; color:white; border-radius:6cqw; font-weight:600; }
+.tcListSheet .tcListSend:disabled { background:#e2e5e4; color:#707876; }

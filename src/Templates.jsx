@@ -91,15 +91,9 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
             </div>
           </div>
           {answer && <p className="tcAnswer">{answer}{confirmed > 0 && g.seats > 1 ? " · " + confirmed + " de " + g.seats : ""}</p>}
-          {answer && (
-            <div role="status" className="replyTrial">
-              {confirmed === 0 ? "Asistencia declinada."
-                : confirmed > 0 ? <>
-                  <small>Confirmación · {confirmed} de {g.seats}</small>
-                  <p>{stageMessage(w, { ...g, confirmed }, "thanks").body}</p>
-                  <GuestChoiceDemo w={w} index={selection(w,"thanks")} count={confirmed} key={g.id+":"+confirmed}/>
-                </> : answer === "Sí" && g.seats > 1 ? <p>¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</p> : null}
-            </div>
+          {confirmed > 0 ? <GuestChoiceDemo key={g.id+":"+confirmed} w={w} index={selection(w,"thanks")} count={confirmed}
+            body={stageMessage(w,{...g,confirmed},"thanks").body}/> : answer && (
+            <div role="status" className="replyTrial">{confirmed === 0 ? "Asistencia declinada." : answer === "Sí" && g.seats > 1 ? <p>¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</p> : null}</div>
           )}
         </>
       ) : (
@@ -318,8 +312,8 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
               <div className="bubble"><InvitationContent w={w} g={g} /></div>
               <p className="tcAnswer">{previewCount > 1 ? "Sí, confirmo " + previewCount + " lugares." : "Sí, confirmo mi lugar."}</p>
             </>}
-            <div className="bubble"><EventDetailContent event={draft} stage={stage} index={index}>{copy.trim() ? stageMessage(draft, { ...g, confirmed: previewCount }, stage, index).body : "Tu mensaje aparecerá aquí."}</EventDetailContent></div>
-            {stage==="thanks" && <GuestChoiceDemo key={JSON.stringify([g.id,ending,index,previewCount])} w={draft} index={index} count={previewCount}/>}
+            {stage!=="thanks" && <div className="bubble"><EventDetailContent event={draft} stage={stage} index={index}>{copy.trim() ? stageMessage(draft, { ...g, confirmed: previewCount }, stage, index).body : "Tu mensaje aparecerá aquí."}</EventDetailContent></div>}
+            {stage==="thanks" && <GuestChoiceDemo key={JSON.stringify([g.id,ending,index,previewCount])} w={draft} index={index} count={previewCount} body={copy.trim() ? stageMessage(draft,{...g,confirmed:previewCount},stage,index).body : "Tu mensaje aparecerá aquí."}/>}
           </ChatPreviewFrame>}
       </div>
       {error && <p role="alert">{error}</p>}
