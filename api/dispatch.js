@@ -1,3 +1,4 @@
+import {needsManualInvitation} from "../src/phone.js";
 import {guestChoices,surveyReplyFor} from "../src/guest-choices.js";
 import {sendablePhone} from "../src/phone.js";
 import {flowSettings} from "../src/flow.js";
@@ -39,6 +40,8 @@ export default async function handler(req, res) {
         const receipt = j.kind==="receipt" || Boolean(companion) || acknowledgment;
         const confirmedOnly = j.kind==="directions" || j.kind==="eventDetails";
         if ((j.kind==="eventDetails" && !flow.eventDetails) || (receipt && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
+        if ((j.kind==="invite" || /^reminder[1-3]$/.test(j.kind)) && g && needsManualInvitation(g))
+          return await finish("skipped", "Seguimiento manual (EE. UU.)");
         const countPrompt = j.kind.startsWith("count:");
         const end = new Date(
           (confirmedOnly || receipt ? w.date : w.deadline) + "T23:59:59-06:00",
