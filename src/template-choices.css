@@ -11,3 +11,13 @@
 .templateCopyInfo { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .templateCopy details { margin: 8px 0; font-size: .85rem; }
 .templateCopy summary { cursor: pointer; }
+
+.tcClosingPreview {
+  margin: 6px 0 16px;
+  padding: 12px 16px;
+  border-inline-start: 3px solid #819c80;
+  border-radius: 6px;
+  background: #f2f6ef;
+}
+.tcClosingPreview small { display: block; color: #506754; font-weight: 600; }
+.tcClosingPreview p { margin: 4px 0 0; color: var(--ink); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

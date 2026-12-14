@@ -229,7 +229,10 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             </select>
           </label>
           {custom && <label>Tu mensaje de cierre<textarea value={ending} maxLength={800} onChange={e=>setEnding(e.target.value)}/></label>}
-          {!custom && ending && <p>{ending}</p>}
+          {!custom && ending && <div className="tcClosingPreview" role="status">
+            <small>Vista previa del cierre</small>
+            <p>{ending}</p>
+          </div>}
           {isDetails && Object.keys(detailFields).filter(key=>complete.includes("{"+key+"}")).map(key=>
             <LogisticsField key={key} field={key} value={fieldValues[key]} onChange={value=>setFields({...fields,[key]:value})}/>)} 
           {isDetails && <details><summary>Indicaciones adicionales</summary>
