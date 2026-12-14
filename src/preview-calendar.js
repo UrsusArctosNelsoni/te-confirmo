@@ -1,3 +1,4 @@
+import {sendDate} from "./send-calendar.js";
 const DAY=86400000;
 function dayNumber(date) {
   return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/DAY;
@@ -8,14 +9,8 @@ function parseDay(value) {
   return Number.isFinite(ms)?ms/DAY:null;
 }
 export function previewDay(w={},slot="invite",now=new Date()) {
-  const today=dayNumber(now), event=parseDay(w.date) ?? today+60;
-  const deadline=Math.min(parseDay(w.deadline) ?? event-7,event);
-  const reminder=event-(w.flowDays || 7);
-  const start=Math.min(today,deadline-1,reminder-1);
-  if(slot==="eventDetails") return event-1;
-  if(slot==="reminder") return reminder;
-  if(slot.startsWith("followup")) return start+Math.floor((deadline-start)*(Number(slot.slice(8)) || 1)/((w.rounds ?? 2)+1));
-  return start;
+  const key=slot==="followup" ? "followup1" : slot==="thanks" ? "invite" : slot;
+  return parseDay(sendDate(w,key,now)) ?? dayNumber(now);
 }
 export function dayLabel(day,now=new Date()) {
   const today=dayNumber(now);

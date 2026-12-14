@@ -1,0 +1,6 @@
+.sendCalendar {padding:1rem;border-top:1px solid var(--line)}
+.sendCalendar h3,.sendCalendar p {margin:0 0 .6rem}
+.sendCalendar p,.sendCalendar small {color:var(--muted)}
+.sendCalendarRow {display:grid;grid-template-columns:minmax(9rem,1fr) minmax(13rem,1.25fr) minmax(9rem,1fr);align-items:center;gap:.75rem;padding:.6rem 0;border-top:1px solid var(--line)}
+.sendCalendarRow select,.sendCalendarRow input {min-width:0;width:100%}
+@media(max-width:700px){.sendCalendarRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sendCalendarRow strong{grid-column:1/-1}}
