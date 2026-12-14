@@ -1,3 +1,4 @@
+import {guestChoices, surveyReplies, surveyReplyFor} from "./guest-choices.js";
 import GuestChoiceDemo from "./GuestChoiceDemo.jsx";
 import {thanksClosings,endings,endingFor,defaultEnding,withEnding} from "./message-ending.js";
 import {LogisticsField} from "./EventLogistics.jsx";
@@ -131,6 +132,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const choices=endings[stage];
   const [ending,setEnding]=useState(()=>endingFor(w,stage,index));
   const [custom,setCustom]=useState(()=>Boolean(ending && !choices.includes(ending)));
+  const [surveyReply,setSurveyReply]=useState(()=>surveyReplyFor(w,index));
   const closingText={...w.templateEndings?.[stage]};
   if(ending===defaultEnding(stage))delete closingText[index]; else closingText[index]=ending;
   const complete=withEnding(copy,ending);
@@ -156,6 +158,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
     ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {...info, media}}}),
+    ...(stage==="thanks" && {surveyReplies:{...w.surveyReplies,[index]:surveyReply}}),
     templateEndings:{...w.templateEndings,[stage]:closingText},
     templateText: {...w.templateText, [stage]:stageText},
   };
@@ -220,7 +223,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     <Dialog title={(isInvite ? templates : stages[stage].options)[index][0]} close={close}>
       <div className="templateEditor">
         <div>
-          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard} onReset={()=>{setCustom(false);setEnding(defaultEnding(stage));}}/>
+          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard} onReset={()=>{setCustom(false);setEnding(defaultEnding(stage));setSurveyReply(surveyReplies[0][1]);}}/>
           <label>Mensaje de cierre
             <select value={custom?"custom":ending} onChange={e=>{
               const v=e.target.value;setCustom(v==="custom");setEnding(v==="custom"?"":v);
@@ -235,6 +238,15 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             <small>Vista previa del cierre</small>
             <p>{ending}</p>
           </div>}
+          {stage==="thanks" && guestChoices(draft,index,1,1) && <>
+            <label>Respuesta automática al completar el menú
+              <select value={surveyReply} onChange={e=>setSurveyReply(e.target.value)}>
+                {surveyReplies.map(([title,text])=><option key={title} value={text}>{title}</option>)}
+                <option value="">Sin respuesta automática</option>
+              </select>
+            </label>
+            {surveyReply && <div className="tcClosingPreview" role="status"><small>Después de la última respuesta</small><p>{surveyReply}</p></div>}
+          </>}
           {isDetails && Object.keys(detailFields).filter(key=>complete.includes("{"+key+"}")).map(key=>
             <LogisticsField key={key} field={key} value={fieldValues[key]} onChange={value=>setFields({...fields,[key]:value})}/>)} 
           {isDetails && <details><summary>Indicaciones adicionales</summary>
@@ -317,7 +329,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(isInvite ? {...draft,design:w.design} : {...w,templateEndings:draft.templateEndings,templateText:draft.templateText,...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
+            if (await save(isInvite ? {...draft,design:w.design} : {...w,...(stage==="thanks" && {surveyReplies:draft.surveyReplies}),templateEndings:draft.templateEndings,templateText:draft.templateText,...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",

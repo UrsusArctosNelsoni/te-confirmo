@@ -16,3 +16,14 @@ export function guestChoices(w, index, seat, count) {
     action: {button:"Elegir menú", sections:[{title:"Preferencia alimentaria",rows}]}
   };
 }
+
+export const surveyReplies = [
+  ["Cálida", "¡Gracias por compartir tus preferencias! Las tendremos en cuenta al preparar el menú."],
+  ["Breve", "¡Gracias! Ya registramos tu respuesta."],
+  ["Cercana", "¡Gracias por contarnos! Nos dará mucho gusto compartir la mesa contigo."],
+  ["Formal", "Gracias por responder. Hemos registrado tus preferencias para el banquete."]
+];
+
+export function surveyReplyFor(w,index) {
+  return w.surveyReplies?.[index] ?? surveyReplies[0][1];
+}

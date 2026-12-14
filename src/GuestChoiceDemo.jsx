@@ -1,5 +1,5 @@
 import React, {useState} from "react";
-import {guestChoices} from "./guest-choices.js";
+import {guestChoices,surveyReplyFor} from "./guest-choices.js";
 
 export default function GuestChoiceDemo({w,index,count,seat=1}) {
   const [open,setOpen]=useState(false);
@@ -17,6 +17,7 @@ export default function GuestChoiceDemo({w,index,count,seat=1}) {
         }}>{row.title}</button></div>)}</div>)}
     </div>
     {answers.map((row,i)=><p key={i} className="tcAnswer">{row.title}</p>)}
+    {answers.length>0 && seat===count && surveyReplyFor(w,index) && <div className="bubble"><p>{surveyReplyFor(w,index)}</p></div>}
     {answers.length>0 && seat<count && <GuestChoiceDemo w={w} index={index} count={count} seat={seat+1}/>}
   </>;
 }

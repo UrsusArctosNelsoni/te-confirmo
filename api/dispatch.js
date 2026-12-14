@@ -1,4 +1,4 @@
-import {guestChoices} from "../src/guest-choices.js";
+import {guestChoices,surveyReplyFor} from "../src/guest-choices.js";
 import {sendablePhone} from "../src/phone.js";
 import {flowSettings} from "../src/flow.js";
 import { selection, stageMessage } from "../src/journey.js";
@@ -35,7 +35,8 @@ export default async function handler(req, res) {
         );
         const flow=flowSettings(w);
         const companion = /^preferences:(\d+)$/.exec(j.kind);
-        const receipt = j.kind==="receipt" || Boolean(companion);
+        const acknowledgment = j.kind==="preference_ack";
+        const receipt = j.kind==="receipt" || Boolean(companion) || acknowledgment;
         const confirmedOnly = j.kind==="directions" || j.kind==="eventDetails";
         if ((j.kind==="eventDetails" && !flow.eventDetails) || (receipt && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
         const countPrompt = j.kind.startsWith("count:");
@@ -90,8 +91,9 @@ export default async function handler(req, res) {
         )
           return await finish("skipped", "RSVP");
         const seat = companion ? Number(companion[1]) : 1;
-        const choices = receipt && guestChoices(w,selection(w,"thanks"),seat,g.confirmed);
+        const choices = receipt && !acknowledgment && guestChoices(w,selection(w,"thanks"),seat,g.confirmed);
         if (companion && (!choices || seat>g.confirmed)) return await finish("skipped","Guest preferences changed");
+        if (acknowledgment && !j.outbound?.text?.body) return await finish("skipped","No acknowledgment configured");
         const body = j.outbound ? {...j.outbound,to:g.phone.slice(1)} : countPrompt
           ? {
               messaging_product: "whatsapp",
@@ -120,7 +122,7 @@ export default async function handler(req, res) {
               }
             : payload(w, g, j.kind);
         if (!checked(await db.rpc("reserve_flow_send",{job_id:j.id}))) return await finish("skipped","Interaction limit reached");
-        if (Object.hasOwn(j,"outbound")) checked(await db.from("jobs").update({outbound:body,attempted_at:new Date().toISOString()}).eq("id",j.id));
+        if (Object.hasOwn(j,"outbound")) checked(await db.from("jobs").update({outbound:body,...(choices && {survey_ack:j.survey_ack ?? surveyReplyFor(w,selection(w,"thanks"))}),attempted_at:new Date().toISOString()}).eq("id",j.id));
         attempted = true;
         const r = await fetch(
           "https://graph.facebook.com/" +

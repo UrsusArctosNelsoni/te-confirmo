@@ -1,4 +1,5 @@
 -- Apply after db/delivery-monitor.sql.
+alter table public.jobs add column if not exists survey_ack text;
 create or replace function public.record_guest_choice(msg text,sender text,reply text,context_id text,received timestamptz)
 returns void language plpgsql as $$
 declare
@@ -23,7 +24,7 @@ begin
    or seat>coalesce((g->>'confirmed')::int,0) then return; end if;
  category:=split_part(split_part(reply,':',3),'.',1);
  if category in ('food','next') and seat<(g->>'confirmed')::int then
-     insert into public.jobs(wedding,guest,phone,kind,due) values(j.wedding,j.guest,sender,'preferences:'||(seat+1),now()) on conflict do nothing;
+     insert into public.jobs(wedding,guest,phone,kind,due,survey_ack) values(j.wedding,j.guest,sender,'preferences:'||(seat+1),now(),j.survey_ack) on conflict do nothing;
  end if;
  if category<>'next' then
    if category='food' then category:='diet'; end if;
@@ -43,6 +44,13 @@ begin
    end if;
    g:=g||jsonb_build_object('guestChoices',answers,field,concat_ws(E'\n',nullif(notes,''),summary),field||'ChoiceSummary',summary);
  end if;
+ -- The unique job key also suppresses a second acknowledgment after a correction.
+ if reply like '%:food.%' and seat=(g->>'confirmed')::int and nullif(j.survey_ack,'') is not null then
+   insert into public.jobs(wedding,guest,phone,kind,due,outbound)
+   values(j.wedding,j.guest,sender,'preference_ack',now(),jsonb_build_object(
+     'messaging_product','whatsapp','type','text','text',jsonb_build_object('body',j.survey_ack)
+   )) on conflict do nothing;
+ end if;
  if received>=coalesce((g->>'lastReplyAt')::timestamptz,'epoch') then
    g:=g||jsonb_build_object('lastReply',label,'lastReplyAt',received);
  end if;
@@ -58,43 +66,12 @@ declare j public.jobs%rowtype; event_data jsonb; used integer; cap integer;
 begin
   select * into j from public.jobs where id=job_id for update;
   if not found or j.state<>'processing' or j.budget_reserved then return false; end if;
-  -- A guest opens a companion page explicitly. The thank-you still consumes a flow slot.
-  if j.kind ~ '^preferences:[0-9]+_xact_lock(hashtextextended(j.wedding::text || ':' || j.phone, 0));
-  select data into event_data from public.weddings where id=j.wedding;
-  cap := greatest(2,least(5,coalesce((event_data->>'flowLimit')::integer,5)));
-  select count(*) into used from public.jobs where wedding=j.wedding and phone=j.phone and kind !~ '^preferences:[0-9]+
-    and (budget_reserved or meta_id is not null or state in ('accepted','sent','delivered','read','uncertain'));
-  if used>=cap then return false; end if;
-  update public.jobs set budget_reserved=true where id=job_id;
-  return true;
-end $$;
-revoke all on function public.reserve_flow_send(bigint) from public,anon,authenticated;
-grant execute on function public.reserve_flow_send(bigint) to service_role;
- then return true; end if;
+  if j.kind = 'preference_ack' or j.kind ~ '^preferences:[0-9]+$' then return true; end if;
   perform pg_advisory_xact_lock(hashtextextended(j.wedding::text || ':' || j.phone, 0));
   select data into event_data from public.weddings where id=j.wedding;
   cap := greatest(2,least(5,coalesce((event_data->>'flowLimit')::integer,5)));
   select count(*) into used from public.jobs where wedding=j.wedding and phone=j.phone
-    and (budget_reserved or meta_id is not null or state in ('accepted','sent','delivered','read','uncertain'));
-  if used>=cap then return false; end if;
-  update public.jobs set budget_reserved=true where id=job_id;
-  return true;
-end $$;
-revoke all on function public.reserve_flow_send(bigint) from public,anon,authenticated;
-grant execute on function public.reserve_flow_send(bigint) to service_role;
-
-    and (budget_reserved or meta_id is not null or state in ('accepted','sent','delivered','read','uncertain'));
-  if used>=cap then return false; end if;
-  update public.jobs set budget_reserved=true where id=job_id;
-  return true;
-end $$;
-revoke all on function public.reserve_flow_send(bigint) from public,anon,authenticated;
-grant execute on function public.reserve_flow_send(bigint) to service_role;
- then return true; end if;
-  perform pg_advisory_xact_lock(hashtextextended(j.wedding::text || ':' || j.phone, 0));
-  select data into event_data from public.weddings where id=j.wedding;
-  cap := greatest(2,least(5,coalesce((event_data->>'flowLimit')::integer,5)));
-  select count(*) into used from public.jobs where wedding=j.wedding and phone=j.phone
+    and kind <> 'preference_ack' and kind !~ '^preferences:[0-9]+$'
     and (budget_reserved or meta_id is not null or state in ('accepted','sent','delivered','read','uncertain'));
   if used>=cap then return false; end if;
   update public.jobs set budget_reserved=true where id=job_id;

@@ -1,4 +1,4 @@
-create or replace function public.record_reply(msg text, sender text, reply text, context_id text, received timestamptz) returns void language plpgsql as $
+create or replace function public.record_reply(msg text, sender text, reply text, context_id text, received timestamptz) returns void language plpgsql as $$
 declare target record; w jsonb; gs jsonb; g jsonb; ix integer; n integer; status text; choices integer;
 begin
  insert into public.receipts(id) values(msg) on conflict do nothing;
@@ -21,8 +21,7 @@ begin
  update public.weddings set data=jsonb_set(w,array['guests',ix::text],g),revision=revision+1 where id=target.wedding;
  return;
  end if;
- if trim(reply) ~ '^[0-9]{1,3}
- then n:=trim(reply)::integer;
+ if trim(reply) ~ '^[0-9]{1,3}$' then n:=trim(reply)::integer;
  elsif lower(trim(reply)) in ('sí','si') then
  if (g->>'seats')::integer=1 then n:=1;
  else
@@ -46,4 +45,4 @@ begin
  elsif lower(trim(reply)) not in ('sí','si') then g:=g||jsonb_build_object('status','Revisar','awaitingCount',false); end if;
  g:=g||jsonb_build_object('lastReply',left(reply,1500),'lastReplyAt',received);
  update public.weddings set data=jsonb_set(w,array['guests',ix::text],g),revision=revision+1 where id=target.wedding;
-end $;
+end $$;
