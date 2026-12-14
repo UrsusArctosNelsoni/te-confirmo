@@ -33,10 +33,11 @@ export default async function handler(req, res) {
             .maybeSingle(),
         );
         const flow=flowSettings(w);
-        if ((j.kind==="receipt" && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
+        const confirmedOnly = j.kind==="directions" || j.kind==="eventDetails";
+        if ((j.kind==="eventDetails" && !flow.eventDetails) || (j.kind==="receipt" && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
         const countPrompt = j.kind.startsWith("count:");
         const end = new Date(
-          (j.kind === "directions" ? w.date : w.deadline) + "T23:59:59-06:00",
+          (confirmedOnly ? w.date : w.deadline) + "T23:59:59-06:00",
         );
         if (
           !g || !sendablePhone(g) ||
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
           );
         if (g.awaitingCount && j.kind.startsWith("reminder"))
           return await finish("skipped", "Awaiting seat count");
-        if (j.kind === "directions" && g.status !== "Confirmado") {
+        if (confirmedOnly && g.status !== "Confirmado") {
           if (g.status === "Pendiente" || g.status === "Revisar") {
             checked(
               await db
@@ -81,7 +82,7 @@ export default async function handler(req, res) {
           return await finish("skipped", "Service window or RSVP changed");
         if (
           !countPrompt &&
-          !["directions", "receipt"].includes(j.kind) &&
+          !confirmedOnly && j.kind !== "receipt" &&
           g.status !== "Pendiente"
         )
           return await finish("skipped", "RSVP");

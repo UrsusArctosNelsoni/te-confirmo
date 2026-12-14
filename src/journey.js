@@ -44,7 +44,7 @@ export const stages = {
     ["Breve", "{nombre}, un recordatorio para la boda de {pareja}. Destino: {ubicacion}. ¡Hasta pronto!"],
     ["Destino a mano","{nombre}, te esperamos para celebrar con {pareja}. Guarda este punto de llegada para el día del evento: {ubicacion}."],
   ] },
-  eventDetails: { label: "Detalles del evento", audience: "Complemento opcional para confirmados, un día antes del evento.", options: [
+  eventDetails: { label: "Detalles del evento", audience: "Complemento opcional para invitados confirmados.", options: [
     ["Ruta de llegada","Hola, {nombre}. Te compartimos cómo llegar a {pareja}."],
     ["Antes de salir","{nombre}, aquí tienes los detalles para planear tu salida."],
     ["Guía breve","{nombre}, guarda esta guía de llegada para {pareja}."],

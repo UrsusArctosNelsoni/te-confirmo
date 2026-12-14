@@ -77,6 +77,26 @@ export function payload(w, g, kind) {
       (m) => fields[m[1]],
     );
     values.push(details(w));
+  } else if (kind === "eventDetails") {
+    const index = slotIndex(w,"eventDetails");
+    const content = w.eventDetailContent?.[index] || {};
+    const media = content.media || {kind:"none"};
+    const address = content.address?.trim();
+    const logistics = [
+      w.arrivalTransport && "Transporte: "+w.arrivalTransport,
+      w.arrivalTips && "Recomendaciones: "+w.arrivalTips,
+      address && address+" · https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)
+    ].filter(Boolean).join(" · ");
+    const key = media.kind + (logistics ? "_details" : "");
+    const variants = JSON.parse(process.env.META_EVENT_DETAILS_TEMPLATES || "[]")[index];
+    const edited = templateOverride(w,"eventDetails",index);
+    name = edited ? approvedCustom(w,"eventDetails",key,edited) : variants?.[key];
+    values = stageMessage(w,g,"eventDetails",index).values;
+    if (logistics) values.push(logistics);
+    if (media.kind !== "none") {
+      if (!["document","image"].includes(media.kind) || new URL(media.url).protocol !== "https:") throw Error("Revisa el archivo de detalles del evento.");
+      extras.push({type:"header",parameters:[{type:media.kind,[media.kind]:{link:media.url}}]});
+    }
   } else {
     const directions = kind === "directions";
     const second = kind === "reminder2" && (w.templateText?.followup2?.[slotIndex(w,"followup2")] || w.messageStyles?.followup2 !== undefined || w.flowVariants?.followup2 === undefined && !!process.env.META_FOLLOWUP2_TEMPLATES);
