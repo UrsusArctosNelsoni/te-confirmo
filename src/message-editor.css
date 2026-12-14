@@ -1,0 +1,12 @@
+.messageFormat,.messagePalette > div { display:flex; flex-wrap:wrap; gap:.4rem; }
+.messageFormat { margin:.5rem 0; }
+.messageFormat button { padding:.35rem .7rem; font-size:.9rem; }
+.messageFormat button:nth-child(2) { font-weight:700; }
+.messageFormat button:nth-child(3) { font-style:italic; }
+.messageBody { min-height:9rem; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; padding:.8rem; background:#fffefa; border:1px solid #b8c8b7; border-radius:.6rem; cursor:text; }
+.messageBody:focus-visible { outline:2px solid #416c54; outline-offset:2px; }
+.messagePalette { margin:.6rem 0; padding:.65rem; border-radius:.55rem; background:#f4f6f0; }
+.messagePalette > div { margin-top:.45rem; }
+.templateCopy .messageField { color:#214e38; background:#e4eee1; border:1px solid #c4d5bf; border-radius:.35rem; padding:.08em .35em; cursor:grab; font-size:.92em; white-space:nowrap; }
+.templateCopyInfo { gap:1rem; align-items:baseline; }
+.templateCopyInfo small:last-child { white-space:nowrap; }

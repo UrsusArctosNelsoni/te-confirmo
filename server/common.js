@@ -76,7 +76,7 @@ export function payload(w, g, kind) {
       invitationText(w).matchAll(/\{(\w+)\}/g),
       (m) => fields[m[1]],
     );
-    values.push(details(w));
+    if (!w.fullInviteBody?.[w.design]) values.push(details(w));
   } else {
     const directions = kind === "directions";
     const second = kind === "reminder2" && (w.templateText?.followup2?.[slotIndex(w,"followup2")] || w.messageStyles?.followup2 !== undefined || w.flowVariants?.followup2 === undefined && !!process.env.META_FOLLOWUP2_TEMPLATES);
