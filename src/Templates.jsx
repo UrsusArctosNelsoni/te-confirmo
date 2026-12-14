@@ -1,3 +1,4 @@
+import RichMessage from "./RichMessage.jsx";
 import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
 import "./template-choices.css";
@@ -15,7 +16,7 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, customError, question, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
+import { templates, customError, fullInvitationText, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
 import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
@@ -57,8 +58,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
         <>
           <div className="bubble">
             <AttachmentPreview media={media} />
-            <p>{invite(w, g)}</p>
-            <strong>{question}</strong>
+            <p><RichMessage>{invite(w, g)}</RichMessage></p>
             <span>10:24 ✓✓</span>
             <div className="replyKeys">
               {["Sí", "No"].map((value) => (
@@ -84,7 +84,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
               {confirmed === 0 ? "Asistencia declinada."
                 : confirmed > 0 ? <>
                   <small>Confirmación · {confirmed} de {g.seats}</small>
-                  <p>{stageMessage(w, { ...g, confirmed }, "thanks").body}</p>
+                  <p><RichMessage>{stageMessage(w, { ...g, confirmed }, "thanks").body}</RichMessage></p>
                 </> : answer === "Sí" && g.seats > 1 ? <p>¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</p> : null}
             </div>
           )}
@@ -112,11 +112,20 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const savedDetails = w.eventDetailContent?.[index];
   const [address, setAddress] = useState(savedDetails?.address ?? "");
   const standard = eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
-  const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
+  const [copy, setCopy] = useState(() => isInvite ? fullInvitationText({...w,design:index}) : templateOverride(w, stage, index) ?? standard);
   const copyError = customError(stage, copy);
   const stageText = { ...w.templateText?.[stage] };
-  if (copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
-  else delete stageText[index];
+  const originalInvite = isInvite && fullInvitationText({...w,design:index});
+  const defaultInvite = isInvite && fullInvitationText({...w,design:index,templateText:undefined,customMessages:undefined,fullInviteBody:undefined});
+  let fullBody = w.fullInviteBody?.[index] === true;
+  if (isInvite && copy !== originalInvite) {
+    fullBody = copy !== defaultInvite || Boolean(w.customMessages?.invite && index === templates.length-1);
+    if (fullBody) stageText[index] = copy;
+    else delete stageText[index];
+  } else if (!isInvite) {
+    if (copy !== standard || templateOverride({...w,templateText:undefined},stage,index)) stageText[index] = copy;
+    else delete stageText[index];
+  }
   const [initialMedia] = useState(() => isDetails ? savedDetails?.media ?? {kind:"none",url:""} : mediaFor(w, index));
   const [media, setMedia] = useState(initialMedia),
     [person, setPerson] = useState(w.guests[0]?.id || ""),
@@ -129,7 +138,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   };
   const draft = {
     ...(isInvite ? w : selectTemplate(w, stage, index)),
-    ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
+    ...(isInvite ? { fullInviteBody:{...w.fullInviteBody,[index]:fullBody}, design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
     ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {address, media}}}),
     templateText: {...w.templateText, [stage]:stageText},
@@ -402,12 +411,12 @@ export default function Gallery({ w, save, user, Dialog }) {
                     </small>
                   )}
                 </div>
-                <p>
+                <p><RichMessage>
                   {invite(
                     { ...w, design: index },
                     w.guests[0] || { name: "María José", seats: 2 },
                   )}
-                </p>
+                </RichMessage></p>
                 {cardActions(index, name)}
               </div>
             </article>

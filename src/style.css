@@ -668,7 +668,7 @@ button svg {
 }
 .catalogGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr));
   gap: 15px;
 }
 .catalogGrid article {

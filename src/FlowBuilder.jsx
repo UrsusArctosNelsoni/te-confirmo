@@ -1,10 +1,11 @@
+import RichMessage from "./RichMessage.jsx";
 import EventDetailContent from "./EventDetailContent.jsx";
 import {dayLabel,previewDay} from "./preview-calendar.js";
 import FlowTrial from "./FlowTrial.jsx";
 import Choice from "./Choice.jsx";
 import React,{useId,useState} from "react";
 import {ArrowDown,CheckCheck,ChevronDown,SlidersHorizontal,GitBranch,GripVertical,Trash2} from "lucide-react";
-import {templates,invite,question,mediaFor} from "./model.js";
+import {templates,invite,mediaFor} from "./model.js";
 import {stages,stageMessage,favorites,selectTemplate} from "./journey.js";
 import {flowSettings,slotStage,slotIndex} from "./flow.js";
 import AttachmentPreview from "./AttachmentPreview.jsx";
@@ -13,7 +14,7 @@ import "./flow-builder.css";
 function Bubble({w,g,stage,index}) {
   const event={...w,design:index};
   return <div className="fbChat"><div className="tcPreviewDay">{dayLabel(previewDay(w,stage==="followup"?"followup1":stage))}</div><div className="fbBubble">
-    {stage==="invite" ? <><AttachmentPreview media={mediaFor(event)}/><p>{invite(event,g)}</p><b>{question}</b></> :
+    {stage==="invite" ? <><AttachmentPreview media={mediaFor(event)}/><p><RichMessage>{invite(event,g)}</RichMessage></p></> :
       <EventDetailContent event={w} stage={stage} index={index}>{stageMessage(w,{...g,confirmed:g.seats},stage,index).body || "Personaliza este mensaje en Plantillas."}</EventDetailContent>}
     <small>10:24 <CheckCheck size={13}/></small>
     {stage==="invite" && <div className="fbReplies">Sí, confirmo　 ·　 No podré ir</div>}

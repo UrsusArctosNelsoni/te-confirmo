@@ -94,6 +94,10 @@ export function templateOverride(w, stage, index) {
 }
 export const invitationText = w => templateOverride(w, "invite", w.design) ?? eventCopy(w,templates[w.design][1]);
 export const question = "¿Confirmas tu asistencia?";
+export function fullInvitationText(w) {
+  const body = invitationText(w);
+  return w.fullInviteBody?.[w.design] ? body : body + "\n*" + question + "*";
+}
 export const details = (w) =>
   [
     w.venue,
@@ -138,7 +142,7 @@ export const dateLabel = (s) =>
     : "fecha por definir";
 export function invite(w, g) {
   const fields = messageFields(w, g, "invite");
-  return invitationText(w).replace(/\{(\w+)\}/g, (token,key) => fields[key] ?? token);
+  return fullInvitationText(w).replace(/\{(\w+)\}/g, (token,key) => fields[key] ?? token);
 }
 export function displayPhone(value) {
   const number = normalizePhone(value);
