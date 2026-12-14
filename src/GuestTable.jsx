@@ -11,6 +11,10 @@ import { db } from "./store.js";
 import { plan } from "./schedule.js";
 import "./guest-table.css";
 
+function statusLabel({value,label}) {
+  return value ? <span className={"state "+value}>{label}</span> : label;
+}
+
 const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["table","Mesa"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"],["diet","Dieta"],["city","Ciudad"]];
 const labels = { queued:"Programada", processing:"En proceso", accepted:"Enviada", sent:"Enviada", delivered:"Entregada", read:"Leída", failed:"Falló", uncertain:"Verificar envío", skipped:"Omitida", demo:"Envío simulado" };
 const blank = { given:"",family:"",phone:"",seats:"1",diet:"",city:"",phoneCountry:"MX" };
@@ -85,7 +89,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       className:"guestColumnFilter", "aria-label":"Filtrar por "+label,
       value:filters[key] || "", onChange:e=>setFilters({...filters,[key]:e.target.value})
     };
-    if (options[key]) return <Choice {...props}><option value="">Todos</option>
+    if (options[key]) return <Choice {...props} menuWidth={190} renderLabel={key==="status" ? statusLabel : undefined}><option value="">Todos</option>
       {options[key].map(([v,text])=><option key={v} value={v}>{text}</option>)}</Choice>;
     const numeric = key==="seats" || key==="confirmed";
     return <input {...props} type={numeric?"number":"search"} min={numeric?0:undefined}
@@ -160,7 +164,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     const props={"aria-label":label,"aria-invalid":!!cellError,autoFocus:true,value:cell.value,
       onChange:e=>{const value=e.target.value;const parsed=key==="phone" && /^\+/.test(value) && checkPhone(value);
         update(parsed?.country?editablePhone(value,parsed.country):{value});}};
-    return <form className="inlineGuestEdit" style={cell.width?{width:cell.width}:undefined} onSubmit={e=>{e.preventDefault();commitCell(row,key);}}
+    return <form className="inlineGuestEdit" style={cell.width && key!=="status"?{width:cell.width}:undefined} onSubmit={e=>{e.preventDefault();commitCell(row,key);}}
       onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))commitCell(row,key);}}
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing)return;
@@ -168,8 +172,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
         if(e.key==="Enter" && !e.target.closest("button, .tcMenu")){e.preventDefault();commitCell(row,key);}
       }}>
       {key==="phone" && <DialCode value={cell.country} onChange={country=>update({country})}/>}
-      {key==="table"?<Choice {...props}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</Choice>:
-       key==="status"?<Choice {...props}>{["Pendiente","Confirmado","Declinado","Revisar"].map(s=><option key={s}>{s}</option>)}</Choice>:
+      {key==="table"?<Choice {...props} menuWidth={190}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</Choice>:
+       key==="status"?<Choice {...props} menuWidth={190} renderLabel={statusLabel}>{["Pendiente","Confirmado","Declinado","Revisar"].map(s=><option key={s}>{s}</option>)}</Choice>:
         <input {...props} readOnly={busy} type={key==="phone"?"tel":"text"} inputMode={["seats","confirmed"].includes(key)?"numeric":undefined}/>}
       {cellError && <small role="alert">{cellError}</small>}
     </form>;
@@ -223,7 +227,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     </div>
     {confirm && <div className="actions"><span>{cloud ? "Confirmo que tengo permiso para contactar a" : "Simular el envío a"} {targets.length} destinatarios pendientes.</span>
       <button disabled={busy || !targets.length} onClick={send}>{cloud ? "Confirmar y programar" : "Simular envío"}</button><button disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button></div>}
-    <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
+    <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} className={key==="status"?"guestStatusColumn":undefined} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button>{columnFilter(key,label)}</th>)}<th scope="col">Acciones</th></tr></thead>
     <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
       {["given","family","phone"].map((key,i) => <td key={key}>

@@ -50,3 +50,7 @@
 .phoneRegion {color:var(--muted);}
 
 .guestGrid .inlineGuestEdit .dialCode select{width:100%}
+
+.guestGrid th.guestStatusColumn {min-width:9rem}
+.guestGrid .tcChoice:has(.state) {gap:.35rem;padding-inline:.45rem}
+.guestGrid .tcChoice .state,.tcMenu .state {display:inline-block;white-space:nowrap;vertical-align:middle}
