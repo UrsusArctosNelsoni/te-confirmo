@@ -1,3 +1,4 @@
+import {needsManualInvitation} from "./phone.js";
 import DialCode from "./DialCode.jsx";
 import {checkPhone,sendablePhone,editablePhone} from "./phone.js";
 import SeatReview from "./SeatReview.jsx";
@@ -51,7 +52,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   const reserved = new Set(ledger?.reservedPhones || []);
   let free = remaining || 0;
   const targets = w.guests.filter(g => {
-    if (!sendablePhone(g) || !states || states[g.id] || g.status !== "Pendiente") return false;
+    if (needsManualInvitation(g) || !sendablePhone(g) || !states || states[g.id] || g.status !== "Pendiente") return false;
     if (reserved.has(g.phone)) return true;
     if (free <= 0) return false;
     free--; reserved.add(g.phone); return true;
@@ -61,7 +62,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     const parts = g.firstName ? g : splitName(g.name || "");
     return { ...g, phoneCheck:checkPhone(g.phone,g.phoneCountry), original:g, table:tableList.find(t=>t.id===g.tableId)?.number, given:[parts.firstName,parts.additionalNames].filter(Boolean).join(" "),
       family:[parts.firstSurname,parts.secondSurname].filter(Boolean).join(" "),
-      delivery:states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
+      delivery:needsManualInvitation(g) && !states?.[g.id] ? (g.manuallyContactedPhone===g.phone?"Contactado manualmente":"Seguimiento manual") : states ? (states[g.id] ? labels[states[g.id]] || "Verificar envío" : "Sin enviar") : "Sin verificar" };
   });
   const options = {
     table: [["none","Sin asignar"], ...tableList.map(t=>[String(t.number),"Mesa "+t.number])],
