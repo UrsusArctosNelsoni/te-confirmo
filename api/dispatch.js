@@ -111,7 +111,7 @@ export default async function handler(req, res) {
               }
             : payload(w, g, j.kind);
         if (!checked(await db.rpc("reserve_flow_send",{job_id:j.id}))) return await finish("skipped","Interaction limit reached");
-        checked(await db.from("jobs").update({outbound:body,attempted_at:new Date().toISOString()}).eq("id",j.id));
+        if (Object.hasOwn(j,"outbound")) checked(await db.from("jobs").update({outbound:body,attempted_at:new Date().toISOString()}).eq("id",j.id));
         attempted = true;
         const r = await fetch(
           "https://graph.facebook.com/" +

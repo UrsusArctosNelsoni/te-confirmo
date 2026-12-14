@@ -34,10 +34,11 @@ export default async function handler(req, res) {
       res.setHeader("Cache-Control","private, no-store");
       const jobs=[];
       for (let offset=0; ; offset+=500) {
-        const page=checked(await db.from("jobs").select("id,guest,phone,kind,due,state,detail,attempted_at,failures,outbound")
+        const page=checked(await db.from("jobs").select("*")
           .eq("wedding",id).order("id").range(offset,offset+499));
-        for (const {outbound,...job} of page) {
-          jobs.push({...job, text:outbound?.text?.body, template:outbound?.template?.name,
+        for (const job of page) {
+          const {id,guest,phone,kind,due,state,detail,attempted_at,failures,outbound}=job;
+          jobs.push({id,guest,phone,kind,due,state,detail,attempted_at,failures,retryAvailable:Object.hasOwn(job,"failures"), text:outbound?.text?.body, template:outbound?.template?.name,
             values:outbound?.template?.components?.find(c=>c.type==="body")?.parameters?.map(p=>p.text)});
         }
         if (page.length<500) break;

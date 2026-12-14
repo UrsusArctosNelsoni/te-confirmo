@@ -37,7 +37,7 @@ export default function DeliveryReport({w,cloud,editGuests,refreshKey}) {
   const guests=new Map(w.guests.map(g=>[g.id,g]));
   const rows=sample || (cloud?live:(w.demoInvites||[]).map(id=>({id,guest:id,phone:guests.get(id)?.phone,kind:"invite",state:"queued"})));
   const current=r=>sample?{phone:numbers[r.id]??r.phone}:guests.get(r.guest);
-  const eligible=r=>r.state==="failed" && current(r) && current(r).status!=="Declinado" && sendablePhone(current(r)) && (!(r.kind==="receipt" || r.kind.startsWith("count:")) || current(r).phone===r.phone);
+  const eligible=r=>r.retryAvailable!==false && r.state==="failed" && current(r) && current(r).status!=="Declinado" && sendablePhone(current(r)) && (!(r.kind==="receipt" || r.kind.startsWith("count:")) || current(r).phone===r.phone);
   const group=rows.filter(r=>kind==="all" || kind===r.kind);
   const failed=group.filter(r=>r.state==="failed"), delivered=group.filter(r=>["delivered","read"].includes(r.state));
   const visible=group.filter(r=>filter==="all" || (filter==="received"?["delivered","read"].includes(r.state):r.state===filter));
@@ -87,7 +87,7 @@ export default function DeliveryReport({w,cloud,editGuests,refreshKey}) {
         {r.detail && <small>{r.detail}</small>}{r.state==="failed" && <>
           {sample?<input aria-label={"Corregir teléfono de "+r.name} defaultValue={current(r).phone} onChange={e=>{const phone=checkPhone(e.target.value).number;setNumbers({...numbers,[r.id]:phone});setConfirm(null);}}/>:
             <button onClick={()=>editGuests(r.guest)}>Corregir en Invitados</button>}
-          <small>{eligible(r)?"Destino del reintento: "+current(r).phone:"Revisa el invitado y su teléfono."}</small>
+          <small>{eligible(r)?"Destino del reintento: "+current(r).phone:r.retryAvailable===false?"Reintentos pendientes de activación.":"Revisa el invitado y su teléfono."}</small>
           <button disabled={!eligible(r)||busy} onClick={()=>setConfirm([r])}>Reintentar</button></>}</td>
     </tr>)}</tbody></table></div>:<p>{rows.length?"No hay mensajes con estos filtros.":"Aún no hay envíos registrados."}</p>}
     {last>0 && <div className="deliveryTools"><button disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Anterior</button>
