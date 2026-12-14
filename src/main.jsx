@@ -380,7 +380,10 @@ function Importer({ w, save, close }) {
     </Dialog>
   );
 }
-function WeddingForm({ w, save, close, user }) {
+function WeddingForm({ w, save, close, user, remove }) {
+  const [confirmDelete,setConfirmDelete]=useState(false);
+  const [deleting,setDeleting]=useState(false);
+  const [deleteError,setDeleteError]=useState("");
   const [d, D] = useState({ ...w });
   const [automaticDeadline, setAutomaticDeadline] = useState(!w.deadline);
   const deadline = automaticDeadline
@@ -434,6 +437,18 @@ function WeddingForm({ w, save, close, user }) {
       setUploading(false);
     }
   }
+  if(confirmDelete) return <Dialog title="¿Eliminar evento?" close={()=>{if(!deleting)setConfirmDelete(false);}}>
+    <p>Se eliminará <strong>{w.couple}</strong> junto con su lista de invitados y sus envíos programados. Esta acción es permanente.</p>
+    {deleteError && <p role="alert">{deleteError}</p>}
+    <div className="actions">
+      <button type="button" autoFocus disabled={deleting} onClick={()=>setConfirmDelete(false)}>Cancelar</button>
+      <button type="button" disabled={deleting} style={{background:"#853d32",color:"white"}} onClick={async()=>{
+        setDeleting(true);setDeleteError("");
+        try {await remove(w);}
+        catch(error){setDeleteError(error.message);setDeleting(false);}
+      }}>{deleting?"Eliminando…":"Eliminar definitivamente"}</button>
+    </div>
+  </Dialog>;
   const fld = (k, l, type = "text", required = false) => (
     <label>
       {l}
@@ -492,6 +507,7 @@ function WeddingForm({ w, save, close, user }) {
         <button className="primary" disabled={uploading}>
           {uploading ? "Subiendo archivo…" : "Guardar evento"}
         </button>
+        {remove && <button type="button" style={{color:"#853d32"}} disabled={uploading} onClick={()=>{setDeleteError("");setConfirmDelete(true);}}>Eliminar evento</button>}
       </form>
     </Dialog>
   );
@@ -882,7 +898,7 @@ function App() {
   function openDemoRole(chosen) {
     const key = chosen === "planner" ? previewKey : previewKey + ".individual";
     let ls = JSON.parse(localStorage.getItem(key) || "null");
-    if (!Array.isArray(ls) || !ls.length) {
+    if (!Array.isArray(ls)) {
       ls = [sample()];
       if (chosen === "planner") {
         ls.push({ ...fresh(), couple: "Lucía & Daniel", date: "2027-09-18",
@@ -902,7 +918,7 @@ function App() {
     }
     localStorage.setItem(key, JSON.stringify(ls));
     localStorage.setItem(previewKey + ".role", chosen);
-    setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); L(ls); I(ls[0].id); editProfile(false); T("Invitados"); Q(""); F("Todos");
+    setRole(chosen); setOverview(true); setPortfolioFilter("Todos"); L(ls); I(ls[0]?.id || ""); editProfile(false); T("Invitados"); Q(""); F("Todos");
   }
   function demo() {
     try {
@@ -949,6 +965,28 @@ function App() {
     } finally {
       saving.current = false;
     }
+  }
+  async function removeEvent(event) {
+    if(saving.current) throw Error("Espera a que termine el guardado e inténtalo de nuevo.");
+    saving.current=true;
+    try {
+      let remaining;
+      if(screen==="cloud"){
+        const result=await db.from("weddings").delete().eq("id",event.id)
+          .eq("owner",session.user.id).eq("revision",event.revision).select("id").maybeSingle();
+        if(result.error) throw Error("No se pudo eliminar el evento. Vuelve a intentarlo.");
+        if(!result.data) throw Error("El evento cambió. Actualiza la lista antes de eliminarlo.");
+        remaining=list.filter(item=>item.id!==event.id);
+      }else{
+        const key=workspaceKey(role);
+        const stored=JSON.parse(localStorage.getItem(key) || "[]");
+        remaining=stored.filter(item=>item.id!==event.id);
+        localStorage.setItem(key,JSON.stringify(remaining));
+      }
+      L(remaining);I(remaining[0]?.id || "");D("");T("Invitados");
+      setOverview(true);setPortfolioFilter("Todos");setAttention(null);setDelivery(null);setPhoneGuest(null);
+      notify("Evento eliminado.");
+    }finally{saving.current=false;}
   }
   async function reload() {
     try {
@@ -1018,7 +1056,7 @@ function App() {
               showPortfolio={value=>{setPortfolioFilter(value);setOverview(true);}}
               showConfirmations={()=>eventTab("Invitados")} showSeating={()=>eventTab("Plano de mesas")}
               chooseEvent={value=>{I(value);T("Invitados");setOverview(false);}}
-              create={()=>D("new")} settings={()=>D("details")} profile={()=>editProfile(true)}/>}
+              create={()=>D("new")} settings={()=>{if(w)D("details");}} profile={()=>editProfile(true)}/>}
             <main className="desk">
             {role === "planner" && overview ? <PlannerDashboard filter={portfolioFilter} setFilter={setPortfolioFilter} events={list} create={()=>D("new")} refresh={reload}
               open={eventId=>{I(eventId);T("Invitados");setOverview(false);}}/> : <>
@@ -1209,6 +1247,7 @@ function App() {
         <WeddingForm
           user={screen === "cloud" ? session?.user : null}
           w={dialog === "new" ? fresh() : w}
+          remove={dialog === "details" ? removeEvent : undefined}
           save={save}
           close={close}
         />
