@@ -769,7 +769,7 @@ function App() {
   const reportOpen=tab==="Mensajes";
   const inEvent=!!eventId && !planId && !editingProfile && !(role==="planner" && overview);
   const onTotals=React.useCallback(totals=>setDelivery({eventId,screen,totals}),[eventId,screen]);
-  const totals=delivery?.eventId===eventId && delivery.screen===screen ? delivery.totals : null;
+  const totals=delivery && delivery.eventId===eventId && delivery.screen===screen ? delivery.totals : null;
   const counts=totals?.simulated && !reportOpen ? null : totals;
   useEffect(()=>{
     if(!inEvent || reportOpen)return;
