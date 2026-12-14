@@ -1,3 +1,4 @@
+import {detailFields,detailValues,detailNotes} from "./event-details.js";
 import { eventCopy, customIndex, messageFields, templateOverride } from "./model.js";
 
 export const stages = {
@@ -98,8 +99,10 @@ export function stageMessage(w, g, stage, index = selection(w, stage)) {
   const template = stages[stage]?.options?.[index]?.[1];
   if (template === undefined) throw Error("Plantilla inválida.");
   const fields = messageFields(w, g, stage);
+  if(stage==="eventDetails") Object.assign(fields,detailValues(w,index));
   const values = [];
   const body = (templateOverride(w,stage,index) ?? eventCopy(w,template)).replace(/\{(\w+)\}/g, (_, key) => {
+    if (stage==="eventDetails" && key in detailFields && !fields[key]) return "["+detailFields[key]+"]";
     if (!Object.hasOwn(fields, key)) return "{" + key + "}";
     values.push(fields[key]);
     return fields[key];
@@ -107,9 +110,10 @@ export function stageMessage(w, g, stage, index = selection(w, stage)) {
   const extra = stage === "thanks"
     ? " Si tienes restricciones alimentarias, responde «Dieta: …». Para indicar si necesitas traslado, responde «Transporte: …»."
     : "";
+  const [transport,tips]=detailNotes(w,index);
   const logistics = stage === "eventDetails" ? [
-    w.arrivalTransport && "Transporte: " + w.arrivalTransport,
-    w.arrivalTips && "Recomendaciones: " + w.arrivalTips
+    transport && "Transporte: " + transport,
+    tips && "Recomendaciones: " + tips
   ].filter(Boolean) : [];
   return { body: [body + extra, ...logistics].join("\n"), values };
 }

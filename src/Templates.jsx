@@ -1,3 +1,4 @@
+import {detailFields,detailValues,detailNotes,detailError,detailStarters} from "./event-details.js";
 import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
 import "./template-choices.css";
@@ -111,11 +112,16 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isDetails = stage === "eventDetails";
   const savedDetails = w.eventDetailContent?.[index];
   const [address, setAddress] = useState(savedDetails?.address ?? "");
-  const standard = eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
+  const [fields,setFields]=useState(savedDetails?.fields || {});
+  const [transport,setTransport]=useState(()=>detailNotes(w,index)[0] || "");
+  const [tips,setTips]=useState(()=>detailNotes(w,index)[1] || "");
+  const standard = isDetails ? detailStarters[index] : eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
   const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
-  const copyError = customError(stage, copy);
+  const info={...savedDetails,address,fields,transport,tips};
+  const fieldValues=detailValues({...w,eventDetailContent:{...w.eventDetailContent,[index]:info}},index);
+  const copyError = customError(stage, copy) || (isDetails && detailError(copy,fieldValues));
   const stageText = { ...w.templateText?.[stage] };
-  if (copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
+  if (isDetails || copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
   else delete stageText[index];
   const [initialMedia] = useState(() => isDetails ? savedDetails?.media ?? {kind:"none",url:""} : mediaFor(w, index));
   const [media, setMedia] = useState(initialMedia),
@@ -131,7 +137,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     ...(isInvite ? w : selectTemplate(w, stage, index)),
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
-    ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {address, media}}}),
+    ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {...info, media}}}),
     templateText: {...w.templateText, [stage]:stageText},
   };
   async function upload(file) {
@@ -196,6 +202,12 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       <div className="templateEditor">
         <div>
           <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError}/>
+          {isDetails && Object.entries(detailFields).filter(([key])=>copy.includes("{"+key+"}")).map(([key,label])=>
+            <label key={key}>{label}<input type={key==="mapa"?"url":"text"} value={fieldValues[key] || ""} onChange={e=>setFields({...fields,[key]:e.target.value})}
+              placeholder={({iglesia:"Ej. Parroquia de San José",hora_misa:"Ej. 12:00 p. m.",direccion_iglesia:"Calle, número y ciudad",recinto:"Ej. Hacienda Santa Rosa",hora_recepcion:"Ej. 2:00 p. m.",salida:"Ej. Atrio de la iglesia",hora_salida:"Ej. 1:30 p. m.",mapa:"https://…"})[key]}/></label>)}
+          {isDetails && <details><summary>Indicaciones adicionales</summary>
+            <label>Transporte<input value={transport} onChange={e=>setTransport(e.target.value)}/></label>
+            <label>Recomendaciones<textarea value={tips} onChange={e=>setTips(e.target.value)}/></label></details>}
           {isDetails && <label>Dirección (opcional)<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="Calle, número, ciudad"/></label>}
           {(isDetails || (isInvite && !w.sharedInvitation)) && <><fieldset className="tcChoiceGroup"><legend>{isDetails ? "Archivo adjunto" : "Contenido de la invitación"}</legend>
             <div>{Object.entries(modeNames).map(([kind,label])=><button key={kind} type="button" disabled={busy}
@@ -309,15 +321,21 @@ export default function Gallery({ w, save, user, Dialog }) {
         normalized(t.name + " " + (templateOverride(w, "invite", t.index) ?? t.text)).includes(normalized(query.trim())),
     );
   const example = w.guests[0] || { name: "María José", seats: 2 };
+  function catalogEvent(index) {
+    if(stage!=="eventDetails" || templateOverride(w,stage,index)!==undefined)return w;
+    return {...w,templateText:{...w.templateText,eventDetails:{...w.templateText?.eventDetails,[index]:detailStarters[index]}}};
+  }
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
-    title, index, body: stageMessage(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+    title, index, body: stageMessage(catalogEvent(index), { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
   })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   const starred = favorites(w, stage);
   const activeIndex = selection(w, stage);
   function cardActions(index, name) {
     const active = index === activeIndex;
     function useTemplate() {
-      save(selectTemplate(w, stage, index));
+      const selected=catalogEvent(index);
+      if(stage==="eventDetails" && detailError(templateOverride(selected,stage,index) || "",detailValues(w,index))){O(index);return;}
+      save(selectTemplate(selected, stage, index));
     }
     return <div className="sectionTop templateActions">
       <button type="button" className="templateSelect" disabled={active} onClick={useTemplate}

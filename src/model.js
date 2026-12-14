@@ -1,3 +1,4 @@
+import {detailFields} from "./event-details.js";
 import {checkPhone, normalizePhone} from "./phone.js";
 export {normalizePhone} from "./phone.js";
 export const templates = [
@@ -50,7 +51,7 @@ const stageFields = {
   invite: ["nombre", "pareja", "fecha", "lugares"],
   followup: ["nombre", "pareja", "cupo", "cierre"],
   followup2: ["nombre", "pareja", "cupo", "cierre"],
-  eventDetails: ["nombre", "pareja"],
+  eventDetails: ["nombre", "pareja","fecha",...Object.keys(detailFields)],
   reminder: ["nombre", "pareja", "ubicacion"],
   thanks: ["nombre", "pareja", "confirmados"],
 };
