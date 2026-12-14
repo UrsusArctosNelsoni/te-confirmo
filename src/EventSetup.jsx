@@ -1,3 +1,4 @@
+import EventLogistics from "./EventLogistics.jsx";
 import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Heart, Sparkles, Flower2, Cake, Utensils, Mic, CalendarDays, Upload} from "lucide-react";
 import {eventTypes, dayOffset, mexicoDate} from "./portfolio.js";
@@ -39,6 +40,7 @@ export default function EventSetup({save,finish,back}) {
       <fieldset><legend>Cierre de confirmaciones</legend><div>{[3,7,14].map(n=><button key={n} type="button" aria-pressed={lead===n} onClick={()=>setLead(n)}>{n} días antes</button>)}</div>
       {deadline && <small>Recibe respuestas hasta el {dateLabel(deadline)}.</small>}</fieldset></div>
       <details><summary>Agregar ubicación (opcional)</summary><EventLocation value={event} change={setEvent}/></details>
+      <EventLogistics event={event} change={setEvent}/>
       <button className="primary" type="submit">Continuar <ArrowRight size={16}/></button></form>}
     {step===2 && <><p className="tcEventSummary"><strong>{event.couple}</strong> · {dateLabel(event.date)}</p><p>Importa tu archivo de Excel, CSV o Google Sheets. También puedes agregar invitados después desde tu panel.</p>
       <div className="tcFinish"><button disabled={busy} className="primary" onClick={()=>create(true)}><Upload size={17}/> Importar lista</button>

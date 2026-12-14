@@ -19,10 +19,14 @@ export const detailStarters = [
   "{nombre}, aquí tienes la ubicación de {recinto} para el {fecha}: {mapa}. La recepción empieza a las {hora_recepcion}. ¡Buen viaje!"
 ];
 
+export function eventDefaults(event,address=event.address) {
+  const legacyVenue=event.address===undefined && event.venue!==event.city ? event.venue || "" : "";
+  return {recinto:legacyVenue,mapa:event.link || (address ? "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address) : ""),...event.logisticsFields};
+}
+
 export function detailValues(event,index) {
   const content=event.eventDetailContent?.[index] || {};
-  const address=content.address || event.address || event.venue;
-  return {recinto:event.venue || "",mapa:event.link || (address ? "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address) : ""),...content.fields};
+  return {...eventDefaults(event,content.address || event.address),...content.fields};
 }
 
 export function detailError(copy,fields) {

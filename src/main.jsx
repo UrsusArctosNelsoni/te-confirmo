@@ -1,3 +1,4 @@
+import EventLogistics from "./EventLogistics.jsx";
 import DeliveryReport from "./DeliveryReport.jsx";
 import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
@@ -472,6 +473,7 @@ function WeddingForm({ w, save, close, user }) {
           </label>
         </div>
         <EventLocation value={d} change={D}/>
+      <EventLogistics event={d} change={D}/>
         {(
           <label>
             Subir PDF o imagen

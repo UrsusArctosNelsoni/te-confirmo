@@ -1,3 +1,4 @@
+import {LogisticsField} from "./EventLogistics.jsx";
 import {detailFields,detailValues,detailNotes,detailError,detailStarters} from "./event-details.js";
 import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
@@ -117,7 +118,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const [tips,setTips]=useState(()=>detailNotes(w,index)[1] || "");
   const standard = isDetails ? detailStarters[index] : eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
   const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
-  const info={...savedDetails,address,fields,transport,tips};
+  const info={...savedDetails,address,fields,transport:transport===(w.arrivalTransport || "") ? undefined : transport,tips:tips===(w.arrivalTips || "") ? undefined : tips};
   const fieldValues=detailValues({...w,eventDetailContent:{...w.eventDetailContent,[index]:info}},index);
   const copyError = customError(stage, copy) || (isDetails && detailError(copy,fieldValues));
   const stageText = { ...w.templateText?.[stage] };
@@ -202,9 +203,8 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       <div className="templateEditor">
         <div>
           <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard}/>
-          {isDetails && Object.entries(detailFields).filter(([key])=>copy.includes("{"+key+"}")).map(([key,label])=>
-            <label key={key}>{label}<input type={key==="mapa"?"url":"text"} value={fieldValues[key] || ""} onChange={e=>setFields({...fields,[key]:e.target.value})}
-              placeholder={({iglesia:"Ej. Parroquia de San José",hora_misa:"Ej. 12:00 p. m.",direccion_iglesia:"Calle, número y ciudad",recinto:"Ej. Hacienda Santa Rosa",hora_recepcion:"Ej. 2:00 p. m.",salida:"Ej. Atrio de la iglesia",hora_salida:"Ej. 1:30 p. m.",mapa:"https://…"})[key]}/></label>)}
+          {isDetails && Object.keys(detailFields).filter(key=>copy.includes("{"+key+"}")).map(key=>
+            <LogisticsField key={key} field={key} value={fieldValues[key]} onChange={value=>setFields({...fields,[key]:value})}/>)} 
           {isDetails && <details><summary>Indicaciones adicionales</summary>
             <label>Transporte<input value={transport} onChange={e=>setTransport(e.target.value)}/></label>
             <label>Recomendaciones<textarea value={tips} onChange={e=>setTips(e.target.value)}/></label></details>}

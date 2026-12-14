@@ -1,0 +1,6 @@
+.eventClock{border:0;padding:0;margin:0;min-width:0}
+.eventClock legend{font:inherit;font-weight:600;padding:0;margin-bottom:.35rem}
+.eventClock>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.eventClock select{width:100%;min-width:0}
+.eventLogistics summary{cursor:pointer;font-weight:600}
+.eventLogistics>.formGrid{margin-top:.75rem}
