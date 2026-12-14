@@ -1,6 +1,7 @@
+import {guestChoices} from "../src/guest-choices.js";
 import {sendablePhone} from "../src/phone.js";
 import {flowSettings} from "../src/flow.js";
-import { stageMessage } from "../src/journey.js";
+import { selection, stageMessage } from "../src/journey.js";
 import { admin, enabled, checked, payload } from "../server/common.js";
 export default async function handler(req, res) {
   if (
@@ -33,11 +34,13 @@ export default async function handler(req, res) {
             .maybeSingle(),
         );
         const flow=flowSettings(w);
+        const companion = /^preferences:(\d+)$/.exec(j.kind);
+        const receipt = j.kind==="receipt" || Boolean(companion);
         const confirmedOnly = j.kind==="directions" || j.kind==="eventDetails";
-        if ((j.kind==="eventDetails" && !flow.eventDetails) || (j.kind==="receipt" && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
+        if ((j.kind==="eventDetails" && !flow.eventDetails) || (receipt && !flow.thanks) || (j.kind==="directions" && !flow.directions) || (j.kind.startsWith("reminder") && Number(j.kind.slice(8))>flow.rounds)) return await finish("skipped","Disabled in message flow");
         const countPrompt = j.kind.startsWith("count:");
         const end = new Date(
-          (confirmedOnly ? w.date : w.deadline) + "T23:59:59-06:00",
+          (confirmedOnly || receipt ? w.date : w.deadline) + "T23:59:59-06:00",
         );
         if (
           !g || !sendablePhone(g) ||
@@ -75,17 +78,20 @@ export default async function handler(req, res) {
           return await finish("skipped", "RSVP");
         }
         if (
-          j.kind === "receipt" &&
+          receipt &&
           (g.status !== "Confirmado" ||
             Date.now() - Date.parse(g.lastReplyAt) >= 24 * 3600000)
         )
           return await finish("skipped", "Service window or RSVP changed");
         if (
           !countPrompt &&
-          !confirmedOnly && j.kind !== "receipt" &&
+          !confirmedOnly && !receipt &&
           g.status !== "Pendiente"
         )
           return await finish("skipped", "RSVP");
+        const seat = companion ? Number(companion[1]) : 1;
+        const choices = receipt && guestChoices(w,selection(w,"thanks"),seat,g.confirmed);
+        if (companion && (!choices || seat>g.confirmed)) return await finish("skipped","Guest preferences changed");
         const body = j.outbound ? {...j.outbound,to:g.phone.slice(1)} : countPrompt
           ? {
               messaging_product: "whatsapp",
@@ -100,7 +106,10 @@ export default async function handler(req, res) {
                   ".",
               },
             }
-          : j.kind === "receipt"
+          : choices ? {
+              messaging_product:"whatsapp", to:g.phone.slice(1), type:"interactive",
+              interactive:{type:"list", body:{text:companion ? "Elige las preferencias de la persona "+seat+"." : stageMessage(w,g,"thanks").body}, ...choices}
+            } : receipt
             ? {
                 messaging_product: "whatsapp",
                 to: g.phone.slice(1),

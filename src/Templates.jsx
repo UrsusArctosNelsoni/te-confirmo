@@ -1,3 +1,4 @@
+import GuestChoiceDemo from "./GuestChoiceDemo.jsx";
 import {thanksClosings,endings,endingFor,defaultEnding,withEnding} from "./message-ending.js";
 import {LogisticsField} from "./EventLogistics.jsx";
 import {detailFields,detailValues,detailNotes,detailError,detailStarters} from "./event-details.js";
@@ -95,6 +96,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
                 : confirmed > 0 ? <>
                   <small>Confirmación · {confirmed} de {g.seats}</small>
                   <p>{stageMessage(w, { ...g, confirmed }, "thanks").body}</p>
+                  <GuestChoiceDemo w={w} index={selection(w,"thanks")} count={confirmed} key={g.id+":"+confirmed}/>
                 </> : answer === "Sí" && g.seats > 1 ? <p>¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</p> : null}
             </div>
           )}
@@ -305,6 +307,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
               <p className="tcAnswer">{previewCount > 1 ? "Sí, confirmo " + previewCount + " lugares." : "Sí, confirmo mi lugar."}</p>
             </>}
             <div className="bubble"><EventDetailContent event={draft} stage={stage} index={index}>{copy.trim() ? stageMessage(draft, { ...g, confirmed: previewCount }, stage, index).body : "Tu mensaje aparecerá aquí."}</EventDetailContent></div>
+            {stage==="thanks" && <GuestChoiceDemo key={JSON.stringify([g.id,ending,index,previewCount])} w={draft} index={index} count={previewCount}/>}
           </ChatPreviewFrame>}
       </div>
       {error && <p role="alert">{error}</p>}

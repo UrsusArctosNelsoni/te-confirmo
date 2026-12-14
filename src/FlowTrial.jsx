@@ -1,3 +1,4 @@
+import GuestChoiceDemo from "./GuestChoiceDemo.jsx";
 import EventDetailContent from "./EventDetailContent.jsx";
 import React, { useState } from "react";
 import ChatPreviewFrame, {ReplyComposer} from "./ChatPreviewFrame.jsx";
@@ -42,7 +43,7 @@ export default function FlowTrial({ w, guest, demo }) {
       {answer && <p className="tcAnswer">{answer==="Sí"?"Sí, confirmo":"No podré ir"}</p>}
       {answer==="Sí" && askCount && <div className="bubble">¿Cuántos lugares confirmas? Responde del 1 al {guest.seats}.</div>}
       {confirmed>0 && <>{askCount && <p className="tcAnswer">{confirmed}</p>}
-        {tail.includes("thanks") && message("thanks")}{scheduled.slice(0,advanced).map(message)}</>}
+        {tail.includes("thanks") && <>{message("thanks")}<GuestChoiceDemo w={w} index={slotIndex(w,"thanks")} count={confirmed}/></>}{scheduled.slice(0,advanced).map(message)}</>}
     </ChatPreviewFrame>
     <div className="fbTrialControls" aria-live="polite">
       {!answer && nextFollowup && <button onClick={()=>setRound(Number(nextFollowup.slice(8)))}>Simular sin respuesta · Seguimiento {nextFollowup.slice(8)}</button>}

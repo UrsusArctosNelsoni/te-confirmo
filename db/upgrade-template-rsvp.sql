@@ -1,4 +1,4 @@
-create or replace function public.record_reply(msg text, sender text, reply text, context_id text, received timestamptz) returns void language plpgsql as $$
+create or replace function public.record_reply(msg text, sender text, reply text, context_id text, received timestamptz) returns void language plpgsql as $
 declare target record; w jsonb; gs jsonb; g jsonb; ix integer; n integer; status text; choices integer;
 begin
  insert into public.receipts(id) values(msg) on conflict do nothing;
@@ -15,7 +15,14 @@ begin
  select data into w from public.weddings where id=target.wedding for update;
  gs:=w->'guests'; select (ord-1)::int,el into ix,g from jsonb_array_elements(gs) with ordinality t(el,ord) where el->>'id'=target.guest::text;
  if g is null or received < coalesce((g->>'lastReplyAt')::timestamptz,'epoch') then return; end if;
- if trim(reply) ~ '^[0-9]{1,3}$' then n:=trim(reply)::integer;
+ if g->>'status'='Confirmado' and exists(select 1 from public.jobs j where j.meta_id=context_id and j.phone=sender and (to_jsonb(j)->'outbound' #>> '{interactive,type}')='list') then
+ update public.receipts set review_reason='Typed reply to preference list' where id=msg;
+ g:=g||jsonb_build_object('lastReply',left(reply,1500),'lastReplyAt',received,'preferenceNote',left(reply,1500));
+ update public.weddings set data=jsonb_set(w,array['guests',ix::text],g),revision=revision+1 where id=target.wedding;
+ return;
+ end if;
+ if trim(reply) ~ '^[0-9]{1,3}
+ then n:=trim(reply)::integer;
  elsif lower(trim(reply)) in ('sí','si') then
  if (g->>'seats')::integer=1 then n:=1;
  else
@@ -33,7 +40,10 @@ begin
  g:=g||jsonb_build_object('diet',left(trim(regexp_replace(reply,'^[^:]+:','')),300));
  elsif reply ~* '^\s*transporte:\s*\S' then
  g:=g||jsonb_build_object('ride',left(trim(regexp_replace(reply,'^[^:]+:','')),300));
+ elsif g->>'status'='Confirmado' and lower(trim(reply)) not in ('sí','si') then
+ update public.receipts set review_reason='Unstructured guest reply' where id=msg;
+ g:=g||jsonb_build_object('preferenceNote',left(reply,1500));
  elsif lower(trim(reply)) not in ('sí','si') then g:=g||jsonb_build_object('status','Revisar','awaitingCount',false); end if;
  g:=g||jsonb_build_object('lastReply',left(reply,1500),'lastReplyAt',received);
  update public.weddings set data=jsonb_set(w,array['guests',ix::text],g),revision=revision+1 where id=target.wedding;
-end $$;
+end $;

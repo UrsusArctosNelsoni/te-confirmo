@@ -38,7 +38,8 @@ export default async function handler(req, res) {
         if (v.metadata?.phone_number_id !== process.env.META_PHONE_NUMBER_ID)
           continue;
         for (const m of v.messages || []) {
-          const reply =
+          const choice = m.interactive?.list_reply?.id;
+          const reply = choice ||
             { rsvp_yes: "Sí", rsvp_no: "No" }[
               m.button?.payload ?? m.interactive?.button_reply?.id
             ] ||
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
             m.interactive?.button_reply?.title ||
             "[Mensaje multimedia]";
           checked(
-            await db.rpc("record_reply", {
+            await db.rpc(choice ? "record_guest_choice" : "record_reply", {
               msg: m.id,
               sender: "+" + m.from,
               reply,
