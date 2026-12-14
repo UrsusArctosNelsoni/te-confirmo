@@ -2,7 +2,9 @@
 .tcDate{display:block;position:relative;width:100%}
 input.tcValidation{position:absolute!important;width:1px!important;height:1px!important;margin:0!important;padding:0!important;opacity:0;pointer-events:none;clip-path:inset(50%)}
 .tcCalendar{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(310px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:12px;border:1px solid #becbbb;border-radius:12px;background:#fffefa;color:#204436;box-shadow:0 6px 22px #16372826;font:inherit}
-.tcMonths{display:grid;grid-template-columns:auto 1fr 5.2em auto;align-items:center;gap:4px}
+.tcMonths{display:grid;grid-template-columns:auto minmax(0,1fr) max-content auto;align-items:center;gap:4px}
+.tcMonths > .tcChoice[aria-label="Año"]{width:max-content;padding-inline:.5em;gap:.35em;font-variant-numeric:tabular-nums}
+.tcMonths > .tcChoice[aria-label="Año"] > span{min-width:4ch;flex:none}
 .tcCalendar button{font:inherit;color:inherit;background:transparent;border:0;border-radius:6px;padding:5px;cursor:pointer}
 .tcCalendar button:hover:not(:disabled),.tcCalendar button:focus-visible{background:#e8f0e5}
 .tcCalendar button:disabled{opacity:.35;cursor:default}
