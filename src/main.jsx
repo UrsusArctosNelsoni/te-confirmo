@@ -1,3 +1,4 @@
+import {pendingManualInvitation} from "./phone.js";
 import EventLogistics from "./EventLogistics.jsx";
 import DeliveryReport from "./DeliveryReport.jsx";
 import EventDetailContent from "./EventDetailContent.jsx";
@@ -773,6 +774,8 @@ function App() {
   const onTotals=React.useCallback(totals=>setDelivery({eventId,screen,totals}),[eventId,screen]);
   const totals=delivery && delivery.eventId===eventId && delivery.screen===screen ? delivery.totals : null;
   const counts=totals?.simulated && !reportOpen ? null : totals;
+  const manualCount=counts?.simulated ? 0 : (w?.guests || []).filter(pendingManualInvitation).length;
+  const attentionCount=counts ? counts.issues+manualCount : manualCount || null;
   useEffect(()=>{
     if(!inEvent || reportOpen)return;
     if(!cloud){onTotals({issues:0,sent:0});return;}
@@ -1065,11 +1068,11 @@ function App() {
                       <span>{detail}</span>
                     </div>
                   ))}
-                  <button type="button" className={"attentionCard"+(counts?.issues>0?" needsAttention":"")}
+                  <button type="button" className={"attentionCard"+(attentionCount>0?" needsAttention":"")}
                     onClick={()=>{eventTab("Mensajes");setAttention({eventId});}}>
                     <CircleAlert size={18} aria-hidden="true"/><small>Requiere atención</small>
-                    <strong>{counts?.issues ?? "—"}</strong>
-                    <span>{counts ? (counts.issues ? "Ver mensajes con problemas" : "Sin problemas de envío") : "Consultar estado de envíos"}{counts?.simulated?" · Ejemplo":""}</span>
+                    <strong>{attentionCount ?? "—"}</strong>
+                    <span>{manualCount ? `${manualCount} por contactar manualmente` : counts ? (counts.issues ? "Ver mensajes con problemas" : "Sin problemas de envío") : "Consultar estado de envíos"}{counts?.simulated?" · Ejemplo":""}</span>
                   </button>
                 </div>
                 <div className="tabs workspaceFolders" role="group" aria-label="Secciones del evento">
