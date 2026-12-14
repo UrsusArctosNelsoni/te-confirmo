@@ -44,6 +44,15 @@ const modeNames = {
   document: "Documento PDF",
 };
 
+function InvitationContent({ w, g, media = mediaFor(w) }) {
+  const ending = invitationEnding(w, g);
+  return <>
+    <AttachmentPreview media={media} />
+    <p>{invite(w, g)}</p>
+    {ending && <strong>{ending}</strong>}
+  </>;
+}
+
 export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
   const [answer, setAnswer] = useState(""),
     [confirmed, setConfirmed] = useState(null),
@@ -59,9 +68,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
       {g ? (
         <>
           <div className="bubble">
-            <AttachmentPreview media={media} />
-            <p>{invite(w, g)}</p>
-            {invitationEnding(w,g) && <strong>{invitationEnding(w,g)}</strong>}
+            <InvitationContent w={w} g={g} media={media} />
             <span>10:24 ✓✓</span>
             <div className="replyKeys">
               {["Sí", "No"].map((value) => (
@@ -141,6 +148,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     name: "María José",
     seats: 2,
   };
+  const previewCount = g.confirmed || g.seats;
   const draft = {
     ...(isInvite ? w : selectTemplate(w, stage, index)),
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
@@ -288,8 +296,12 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           {isInvite && <small>Prueba los botones sin cambiar la lista de invitados.</small>}
         </div>
         {isInvite ? <InvitationPreview key={person + index} w={draft} g={g} media={media} /> :
-          <ChatPreviewFrame day={previewDay(w,stage)}>
-            <div className="bubble"><EventDetailContent event={draft} stage={stage} index={index}>{copy.trim() ? stageMessage(draft, { ...g, confirmed: g.confirmed || g.seats }, stage, index).body : "Tu mensaje aparecerá aquí."}</EventDetailContent></div>
+          <ChatPreviewFrame day={previewDay(w,stage === "thanks" ? "invite" : stage)}>
+            {stage === "thanks" && <>
+              <div className="bubble"><InvitationContent w={w} g={g} /></div>
+              <p className="tcAnswer">{previewCount > 1 ? "Sí, confirmo " + previewCount + " lugares." : "Sí, confirmo mi lugar."}</p>
+            </>}
+            <div className="bubble"><EventDetailContent event={draft} stage={stage} index={index}>{copy.trim() ? stageMessage(draft, { ...g, confirmed: previewCount }, stage, index).body : "Tu mensaje aparecerá aquí."}</EventDetailContent></div>
           </ChatPreviewFrame>}
       </div>
       {error && <p role="alert">{error}</p>}
