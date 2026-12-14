@@ -74,7 +74,10 @@ export default function BannerPhoto({event,savePhoto,notify,Dialog,setup=false})
       <div className="coverFrame" style={{aspectRatio:ratio,touchAction:"none",userSelect:"none",cursor:busy?"default":"grab"}} onPointerDown={startDrag} onPointerMove={moveDrag} onLostPointerCapture={()=>{drag.current=null;}}><CoverImage src={photo} crop={crop}/></div>
       <p>Arrastra la foto para encuadrarla. Usa el zoom para acercar o alejar.</p>
       <fieldset className="coverControls" disabled={busy}>
-        {[[ "zoom","Zoom · "+Math.round(crop.zoom*100)+" %",1,3,.01 ],["x","Posición horizontal",0,100,1],["y","Posición vertical",0,100,1]].map(([key,label,min,max,step])=><label key={key}>{label}<input type="range" min={min} max={max} step={step} value={crop[key]} onChange={e=>setCrop({...crop,[key]:Number(e.target.value)})}/></label>)}
+        <label>Zoom · {Math.round(crop.zoom*100)} %
+          <input type="range" min="1" max="3" step=".01" value={crop.zoom}
+            onChange={e=>setCrop({...crop,zoom:Number(e.target.value)})}/>
+        </label>
         <input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files[0];e.target.value="";void select(file);}}/>
         <div className="actions"><button type="button" onClick={()=>input.current.click()}>Reemplazar foto</button><button type="button" className="primary" onClick={apply}>Guardar portada</button></div>
       </fieldset>
