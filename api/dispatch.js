@@ -86,7 +86,7 @@ export default async function handler(req, res) {
           g.status !== "Pendiente"
         )
           return await finish("skipped", "RSVP");
-        const body = countPrompt
+        const body = j.outbound ? {...j.outbound,to:g.phone.slice(1)} : countPrompt
           ? {
               messaging_product: "whatsapp",
               to: g.phone.slice(1),
@@ -111,6 +111,7 @@ export default async function handler(req, res) {
               }
             : payload(w, g, j.kind);
         if (!checked(await db.rpc("reserve_flow_send",{job_id:j.id}))) return await finish("skipped","Interaction limit reached");
+        if (Object.hasOwn(j,"outbound")) checked(await db.from("jobs").update({outbound:body,attempted_at:new Date().toISOString()}).eq("id",j.id));
         attempted = true;
         const r = await fetch(
           "https://graph.facebook.com/" +
@@ -129,7 +130,7 @@ export default async function handler(req, res) {
           },
         );
         const v = await r.json();
-        if (!r.ok) return checked(await db.from("jobs").update({state:"failed", detail:"Meta " + (v.error?.code || r.status), budget_reserved:false}).eq("id",j.id));
+        if (!r.ok) return checked(await db.from("jobs").update({state:"failed", detail:["WhatsApp " + (v.error?.code || r.status), v.error?.message].filter(Boolean).join(" · ").slice(0,500), budget_reserved:false}).eq("id",j.id));
         if (!v.messages?.[0]?.id) throw Error();
         await finish("accepted", null, v.messages[0].id);
       } catch {

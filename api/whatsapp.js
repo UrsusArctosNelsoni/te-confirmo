@@ -57,17 +57,15 @@ export default async function handler(req, res) {
           );
         }
         for (const s of v.statuses || []) {
-          if (["delivered", "read", "failed"].includes(s.status))
+          if (["sent", "delivered", "read", "failed"].includes(s.status))
             checked(
               await db
                 .from("jobs")
-                .update({ state: s.status })
+                .update({ state: s.status, ...(s.status==="failed" && {detail:[s.errors?.[0]?.code,s.errors?.[0]?.title].filter(Boolean).join(" · ") || "WhatsApp informó un fallo de entrega.",budget_reserved:false}) })
                 .eq("meta_id", s.id)
                 .in(
                   "state",
-                  s.status === "delivered"
-                    ? ["accepted"]
-                    : ["accepted", "delivered"],
+                  s.status === "sent" ? ["accepted"] : s.status === "read" ? ["accepted","sent","delivered"] : ["accepted","sent"],
                 ),
             );
         }

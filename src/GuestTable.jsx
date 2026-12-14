@@ -25,11 +25,15 @@ async function campaign(id, payload) {
   return response.json();
 }
 
-export default function GuestTable({ w, save, cloud, notify, reload, packages, edit }) {
+export default function GuestTable({ w, save, cloud, notify, reload, packages, edit, phoneGuest, clearPhoneGuest }) {
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState({ key:"", dir:1 }), [draft, setDraft] = useState(null), [error, setError] = useState("");
   const [ledger, setLedger] = useState(null), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
   const [cell,setCell]=useState(null), [cellError,setCellError]=useState("");
+  useEffect(()=>{
+    if (phoneGuest && w.guests.some(g=>g.id===phoneGuest)) setCell({id:phoneGuest,key:"phone"});
+    if(phoneGuest) clearPhoneGuest();
+  },[phoneGuest]);
   const request = useRef(0);
   const refresh = useCallback(async () => {
     if (!cloud) return;
@@ -181,6 +185,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     } catch(e) { notify(e.message); } finally { setBusy(false); }
   }
   return <div className="guestGrid"><SeatReview event={w} save={save}/>
+    {ledger?.failedCount>0 && <div className="deliveryWarning" role="status"><strong>Mensajes fallidos: {ledger.failedCount}</strong><button onClick={packages}>Ver historial de envíos</button></div>}
     <div className="actions"><button onClick={() => { setError(""); setDraft(draft || {...blank}); }}><Plus size={15}/> Nuevo invitado</button>
       <button disabled={busy || !targets.length} onClick={() => setConfirm(true)}>Enviar pendientes ({targets.length})</button>
       <small>{remaining == null ? "Consultando saldo…" : remaining+" invitaciones disponibles"}</small>
