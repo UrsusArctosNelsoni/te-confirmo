@@ -881,3 +881,11 @@ button svg {
 }
 .workspaceFolders.tabs button:hover { color:var(--green); }
 .workspaceFolders.tabs button:focus-visible { outline-offset:-4px; }
+
+.stats.eventStats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.eventStats .attentionCard{position:relative;text-align:left;display:block;color:inherit;font:inherit;background:#fffefa;border:1px solid var(--line);border-radius:14px;padding:24px}
+.eventStats .attentionCard.needsAttention{background:#fff2ef;border-color:#cc8880}
+.eventStats .needsAttention :is(svg,small,strong,span){color:#94382e}
+.eventStats .attentionCard:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+@media(max-width:900px){.stats.eventStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.eventStats .attentionCard{padding:13px 9px}}

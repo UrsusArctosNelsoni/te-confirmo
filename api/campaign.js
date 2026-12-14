@@ -30,6 +30,16 @@ export default async function handler(req, res) {
         .maybeSingle(),
     );
     if (!record) return res.status(404).end();
+    if (req.method === "GET" && req.query.view === "attention") {
+      res.setHeader("Cache-Control","private, no-store");
+      const count=()=>db.from("jobs").select("id",{count:"exact",head:true}).eq("wedding",id);
+      const results=await Promise.all([
+        count().in("state",["failed","uncertain","skipped"]),
+        count().eq("kind","invite").in("state",["sent","delivered","read"])
+      ]);
+      for(const result of results)if(result.error)throw result.error;
+      return res.json({issues:results[0].count,sent:results[1].count});
+    }
     if (req.method === "GET" && req.query.view === "deliveries") {
       res.setHeader("Cache-Control","private, no-store");
       const jobs=[];

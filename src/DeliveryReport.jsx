@@ -21,8 +21,8 @@ async function request(event,body) {
   if(!res.ok)throw Error(result.error || "No se pudo consultar el historial.");
   return result;
 }
-export default function DeliveryReport({w,cloud,save,refreshKey}) {
-  const [live,setLive]=useState([]),[sample,setSample]=useState(null),[expanded,expand]=useState("");
+export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeAttention,onTotals}) {
+  const [live,setLive]=useState(null),[sample,setSample]=useState(null),[expanded,expand]=useState("");
   const [drafts,setDrafts]=useState({}),[examplePhones,setExamplePhones]=useState({});
   const [notice,setNotice]=useState(""),[failure,setFailure]=useState(""),[busy,setBusy]=useState(false);
   const seq=useRef(0);
@@ -36,9 +36,19 @@ export default function DeliveryReport({w,cloud,save,refreshKey}) {
   useEffect(()=>{if(simulated || !cloud)return;refresh();const timer=setInterval(refresh,15000);
     return()=>{seq.current++;clearInterval(timer);};},[refresh,refreshKey,simulated,cloud]);
   const guests=new Map(w.guests.map(g=>[g.id,g]));
-  const rows=sample || (cloud?live:(w.demoInvites||[]).map(id=>({id,guest:id,kind:"invite",state:"queued"})));
+  const rows=sample || (cloud?(live || []):(w.demoInvites||[]).map(id=>({id,guest:id,kind:"invite",state:"queued"})));
   const flow=flowSettings(w,!cloud);
   const groups=summarize(w,simulated?{rounds:1}:flow,rows);
+  const heading=useRef(null);
+  useEffect(()=>{
+    if(attention && heading.current)heading.current.focus();
+  },[attention]);
+  useEffect(()=>{
+    if(!simulated && cloud && (failure || live===null)){onTotals(null);return;}
+    onTotals({issues:groups.reduce((n,g)=>n+g.issues.length,0),
+      sent:rows.filter(r=>r.kind==="invite" && ["sent","delivered","read"].includes(r.state)).length,simulated});
+  },[live,sample,failure,cloud,onTotals,w.demoInvites]);
+  const visible=attention?groups.filter(g=>g.issues.length):groups;
   const current=r=>simulated?{id:r.guest,name:r.name,phone:examplePhones[r.guest]??r.phone}:guests.get(r.guest);
   const typed=r=>drafts[r.id]??current(r)?.phone??r.phone;
   const changed=r=>typed(r)!==current(r)?.phone;
@@ -84,13 +94,15 @@ export default function DeliveryReport({w,cloud,save,refreshKey}) {
       }
     }catch(e){setNotice(e.message);}finally{setBusy(false);}
   }
-  return <section className="panel deliveryReport"><div className="sectionTop"><h2>Resumen de envíos</h2><div className="actions">
+  return <section className="panel deliveryReport"><div className="sectionTop"><h2 ref={heading} tabIndex={-1}>{attention?"Mensajes que requieren atención":"Resumen de envíos"}</h2><div className="actions">
+    {attention && <button onClick={closeAttention}>Ver todos los envíos</button>}
     {cloud && !simulated && <button onClick={refresh}>Actualizar</button>}
     <button disabled={busy} onClick={()=>{setSample(simulated?null:example());expand("");setDrafts({});setExamplePhones({});setNotice("");}}>{simulated?"Salir del ejemplo":"Ver ejemplo"}</button></div></div>
     {simulated && <p>Ejemplo · 200 invitaciones. Los reenvíos se simulan en pantalla.</p>}
     {!simulated && failure && <p role="alert">{failure}</p>}
     {notice && <p role="status">{notice}</p>}
-    {groups.map(group=>{
+    {attention && !visible.length && !failure && <p role="status">{cloud && !simulated && live===null?"Consultando envíos…":"No hay mensajes que requieran atención."}</p>}
+    {visible.map(group=>{
       const corrected=group.issues.filter(r=>ready(r) && current(r).phone!==r.phone && !changed(r)).slice(0,1000);
       const days=[...group.sentDays].sort();
       const stamp=days.length?"Enviado el "+dateLabel(days[0])+(days.length>1?" · último envío el "+dateLabel(days.at(-1)):""):
@@ -101,10 +113,11 @@ export default function DeliveryReport({w,cloud,save,refreshKey}) {
             {group.success>0 && <strong className="deliveryOk">{group.success} con éxito</strong>}
             {group.pending>0 && <span>{group.pending} pendientes de envío</span>}
             {group.inTransit>0 && <span>{group.inTransit} en espera de entrega</span>}
-            {group.issues.length>0 && <button className="deliveryProblems" aria-expanded={expanded===group.key} onClick={()=>expand(expanded===group.key?"":group.key)}>{group.issues.length} con problemas</button>}
+            {attention && <strong>{group.issues.length} con problemas</strong>}
+            {!attention && group.issues.length>0 && <button className="deliveryProblems" aria-expanded={expanded===group.key} onClick={()=>expand(expanded===group.key?"":group.key)}>{group.issues.length} con problemas</button>}
           </>}
         </div></div>
-        {expanded===group.key && group.issues.length>0 && <div className="deliveryIssues"><div className="sectionTop"><h4>Problemas de entrega</h4>
+        {(attention || expanded===group.key) && group.issues.length>0 && <div className="deliveryIssues"><div className="sectionTop"><h4>Problemas de entrega</h4>
           <button disabled={busy || !corrected.length} onClick={()=>act(corrected,true)}>Reenviar corregidos ({corrected.length})</button></div>
           <div className="deliveryScroll"><table><thead><tr><th>Invitado</th><th>Motivo y acción</th><th>Teléfono</th><th>Reenvío</th></tr></thead>
           <tbody>{group.issues.map(r=><tr key={r.id}><td>{current(r)?.name || "Invitado eliminado"}</td>
