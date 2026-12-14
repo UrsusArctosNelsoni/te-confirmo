@@ -1,17 +1,18 @@
-import {checkPhone,sendablePhone} from "./phone.js";
+import DialCode from "./DialCode.jsx";
+import {checkPhone,sendablePhone,editablePhone} from "./phone.js";
 import SeatReview from "./SeatReview.jsx";
 import {tables,assignParty,partySize} from "./seating.js";
 import Choice from "./Choice.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Trash2, Check, X } from "lucide-react";
+import { Plus, Trash2, User } from "lucide-react";
 import { displayPhone, normalizePhone, review, splitName } from "./model.js";
 import { db } from "./store.js";
 import { plan } from "./schedule.js";
 import "./guest-table.css";
 
-const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["table","Mesa"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"],["diet","Dieta"]];
+const columns = [["given","Nombre(s)"],["family","Apellidos"],["phone","Teléfono"],["seats","Lugares"],["table","Mesa"],["delivery","Invitación"],["status","Respuesta"],["confirmed","Confirmados"],["diet","Dieta"],["city","Ciudad"]];
 const labels = { queued:"Programada", processing:"En proceso", accepted:"Enviada", sent:"Enviada", delivered:"Entregada", read:"Leída", failed:"Falló", uncertain:"Verificar envío", skipped:"Omitida", demo:"Envío simulado" };
-const blank = { given:"",family:"",phone:"",seats:"1",diet:"" };
+const blank = { given:"",family:"",phone:"",seats:"1",diet:"",city:"",phoneCountry:"MX" };
 const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const collator = new Intl.Collator("es-MX", { numeric:true, sensitivity:"base" });
 
@@ -31,7 +32,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   const [ledger, setLedger] = useState(null), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
   const [cell,setCell]=useState(null), [cellError,setCellError]=useState("");
   useEffect(()=>{
-    if (phoneGuest && w.guests.some(g=>g.id===phoneGuest)) setCell({id:phoneGuest,key:"phone"});
+    const guest=w.guests.find(g=>g.id===phoneGuest);
+    if(guest) setCell({id:guest.id,key:"phone",...editablePhone(guest.phone,guest.phoneCountry)});
     if(phoneGuest) clearPhoneGuest();
   },[phoneGuest]);
   const request = useRef(0);
@@ -89,15 +91,21 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       placeholder={numeric?"N.º":key==="phone"?"Tel. o correo":"Buscar"}/>;
   }
   if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
-  function startEdit(row,key){
+  const committing=useRef(false);
+  function startEdit(row,key,target){
     if(busy)return;
-    if(key==="status" || key==="confirmed"){edit(row.original);return;}
-    setCell({id:row.id,key});setCellError("");
+    if(committing.current || cellError && cell)return;
+    const initial=key==="phone"?editablePhone(row.phone,row.phoneCountry):{value:String(key==="table"?row.tableId||"":row[key]??"")};
+    const style=target && window.getComputedStyle(target);
+    const width=target && target.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    setCell({id:row.id,key,width,...initial});setCellError("");
   }
-  async function commitCell(e,row,key){
-    e.preventDefault();
-    if(busy)return;
-    const value=String(new FormData(e.currentTarget).get("value") ?? "").trim();
+  async function commitCell(row,key){
+    if(committing.current || busy || !cell)return;
+    const value=cell.value.trim();
+    const initial=key==="phone"?editablePhone(row.phone,row.phoneCountry):{value:String(key==="table"?row.tableId||"":row[key]??"")};
+    if(value===initial.value && cell.country===initial.country){setCell(null);setCellError("");return;}
+    committing.current=true;
     setBusy(true);
     try {
       let next=w;
@@ -113,10 +121,20 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
             guest.releasedSeatNumbers=guest.releasedSeatNumbers.filter(n=>n<=seats);
             if(!partySize(guest)){guest.tableId=null;guest.releasedSeatNumbers=[];}
           }
-        }else if(key==="diet"){
-          guest.diet=value;
+        }else if(key==="status"){
+          guest.status=value;
+          guest.confirmed=value==="Confirmado"?guest.seats:0;
+          guest.awaitingCount=false;
+        }else if(key==="confirmed"){
+          const count=Number(value);
+          if(!value || !Number.isInteger(count) || count<0 || count>guest.seats)throw Error("Elige entre 0 y "+guest.seats+" lugares.");
+          guest.confirmed=count;
+          guest.status=count>0?"Confirmado":guest.status==="Confirmado"?"Pendiente":guest.status;
+          guest.awaitingCount=false;
+        }else if(key==="diet" || key==="city"){
+          guest[key]=value;
         }else if(key==="phone"){
-          guest.phoneCountry=String(new FormData(e.currentTarget).get("phoneCountry") || "").trim();
+          guest.phoneCountry=cell.country;
           const checked=checkPhone(value,guest.phoneCountry);
           guest.phone=checked.number;
           if(!guest.phone)throw Error(checked.error);
@@ -133,16 +151,25 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       }
       if(await save(next))setCell(null);
       else setCellError("No se guardó el cambio. Inténtalo de nuevo.");
-    }catch(error){setCellError(error.message);}finally{setBusy(false);}
+    }catch(error){setCellError(error.message);}finally{committing.current=false;setBusy(false);}
   }
   function cellEditor(row,key,label){
-    return <form className="inlineGuestEdit" onSubmit={e=>commitCell(e,row,key)} onKeyDown={e=>{if(e.key==="Escape"&&!busy)setCell(null);}}>
-      {key==="table"?<select autoFocus name="value" aria-label={label} defaultValue={row.tableId||""}>
-        <option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</select>:
-        <input autoFocus name="value" aria-label={label} type={key==="seats"?"number":key==="phone"?"tel":"text"} min={1} max={999} defaultValue={row[key]} required={key!=="family" && key!=="diet"}/>}
-      {key==="phone" && <input aria-label="País del teléfono" name="phoneCountry" placeholder="País (opcional)" defaultValue={row.phoneCountry || ""}/>}
-      <button type="submit" disabled={busy} aria-label="Guardar cambio"><Check size={16}/></button>
-      <button type="button" disabled={busy} aria-label="Cancelar edición" onClick={()=>setCell(null)}><X size={16}/></button>
+    function update(patch){setCell(current=>current && {...current,...patch});setCellError("");}
+    function cancel(){setCell(null);setCellError("");}
+    const props={"aria-label":label,"aria-invalid":!!cellError,autoFocus:true,value:cell.value,
+      onChange:e=>{const value=e.target.value;const parsed=key==="phone" && /^\+/.test(value) && checkPhone(value);
+        update(parsed?.country?editablePhone(value,parsed.country):{value});}};
+    return <form className="inlineGuestEdit" style={cell.width?{width:cell.width}:undefined} onSubmit={e=>{e.preventDefault();commitCell(row,key);}}
+      onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))commitCell(row,key);}}
+      onKeyDown={e=>{
+        if(e.nativeEvent.isComposing)return;
+        if(e.key==="Escape"){e.preventDefault();cancel();}
+        if(e.key==="Enter" && e.target.tagName!=="SELECT"){e.preventDefault();commitCell(row,key);}
+      }}>
+      {key==="phone" && <DialCode value={cell.country} onChange={country=>update({country})}/>}
+      {key==="table"?<select {...props}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</select>:
+       key==="status"?<select {...props}>{["Pendiente","Confirmado","Declinado","Revisar"].map(s=><option key={s}>{s}</option>)}</select>:
+        <input {...props} readOnly={busy} type={key==="phone"?"tel":"text"} inputMode={["seats","confirmed"].includes(key)?"numeric":undefined}/>}
       {cellError && <small role="alert">{cellError}</small>}
     </form>;
   }
@@ -152,7 +179,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       { name:0,surname:1,phone:2,seats:3,phoneCountry:4 },w.guests)[0];
     if (!draft.given.trim() || (problem && problem!=="Revisa el teléfono")) { setError(!draft.given.trim() ? "Escribe el nombre del invitado." : problem); return; }
     const parts = splitName(draft.given, draft.family || "—");
-    Object.assign(g,parts,{diet:draft.diet.trim(),firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
+    Object.assign(g,parts,{city:draft.city.trim(),diet:draft.diet.trim(),firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
     setBusy(true);
     try { if (await save({...w,guests:[g,...w.guests]})) {
       setDraft(null); setError(""); setFilters({}); setSort({key:"",dir:1});
@@ -199,17 +226,21 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button>{columnFilter(key,label)}</th>)}<th scope="col">Acciones</th></tr></thead>
     <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
       {["given","family","phone"].map((key,i) => <td key={key}>
+        {key==="phone" && <DialCode value={draft.phoneCountry} onChange={phoneCountry=>setDraft({...draft,phoneCountry})}/>}
         <input className="guestCellEditor" aria-label={columns[i][1]}
           placeholder={key === "phone" ? "+52 55 1234 5678" : columns[i][1]} autoFocus={i===0}
           required={key!=="family"} type={key==="phone" ? "tel":"text"}
-          value={draft[key]} onChange={e=>{setError("");setDraft({...draft,[key]:e.target.value});}}
+          value={draft[key]} onChange={e=>{setError("");const value=e.target.value;const parsed=key==="phone" && /^\+/.test(value) && checkPhone(value);
+            if(parsed?.country){const phone=editablePhone(value,parsed.country);setDraft({...draft,phone:phone.value,phoneCountry:phone.country});}
+            else setDraft({...draft,[key]:value});}}
           />
-        {key==="phone" && <><input aria-label="País del teléfono" placeholder="País (opcional)" value={draft.phoneCountry || ""} onChange={e=>setDraft({...draft,phoneCountry:e.target.value})}/><small>{draft.phone ? (checkPhone(draft.phone,draft.phoneCountry).error || checkPhone(draft.phone,draft.phoneCountry).label) : "Sin prefijo se asume México."}</small></>}
+        {key==="phone" && <><small>{draft.phone ? (checkPhone(draft.phone,draft.phoneCountry).error || checkPhone(draft.phone,draft.phoneCountry).label) : ""}</small></>}
       </td>)}
       <td><Choice className="guestSeatPicker" aria-label="Lugares" value={draft.seats}
         onChange={e=>setDraft({...draft,seats:e.target.value})}>
         {Array.from({length:999},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</Choice></td>
       <td/><td>Sin enviar</td><td>Pendiente</td><td>0</td><td><input className="guestCellEditor" aria-label="Dieta" value={draft.diet} onChange={e=>setDraft({...draft,diet:e.target.value})}/></td>
+      <td><input className="guestCellEditor" aria-label="Ciudad" value={draft.city} onChange={e=>setDraft({...draft,city:e.target.value})}/></td>
       <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
     </tr>{error && <tr className="guestDraft"><td colSpan={columns.length+1}><strong role="alert">{error}</strong></td></tr>}</>}
@@ -219,12 +250,12 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       return <td key={key} className={[key==="phone"?"guestPhone":"",editable?"editableGuestCell":""].join(" ")}
         tabIndex={editable?0:undefined} aria-label={editable?label+" de "+g.name:undefined}
         title={key==="diet" && g.diet ? g.diet : editable?"Doble clic para editar":undefined}
-        onDoubleClick={editable?()=>startEdit(g,key):undefined}
-        onPointerUp={editable?e=>{if(e.pointerType==="touch")startEdit(g,key);}:undefined}
-        onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key);}}:undefined}>
+        onDoubleClick={editable?e=>startEdit(g,key,e.currentTarget):undefined}
+        onPointerUp={editable?e=>{if(e.pointerType==="touch")startEdit(g,key,e.currentTarget);}:undefined}
+        onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key,e.currentTarget);}}:undefined}>
         {key==="diet"?<span className="guestDiet">{g.diet}</span>:key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
           key==="given"?<strong>{g.given}</strong>:key==="phone"?<>{displayPhone(g.phone)}<small className={g.phoneCheck.error || !sendablePhone(g) ? "phoneWarning":"phoneRegion"}>{g.phoneCheck.error ? "⚠ "+g.phoneCheck.error : !sendablePhone(g) ? "⚠ Revisa y guarda el número internacional." : g.phoneCheck.label}</small></>:g[key]??""}
-      </td>;})}<td><div className="guestRowActions">{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
+      </td>;})}<td><div className="guestRowActions"><button type="button" className="guestName" aria-label={"Detalles de "+g.name} title="Detalles del invitado" onClick={()=>edit(g.original)}><User size={15}/></button>{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
     </tr>)}</tbody></table></div>
     {!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}
   </div>;

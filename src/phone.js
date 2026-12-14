@@ -1,4 +1,4 @@
-import { getCountries, parsePhoneNumberFromString, validatePhoneNumberLength } from "libphonenumber-js/max";
+import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, validatePhoneNumberLength } from "libphonenumber-js/max";
 
 const names = new Intl.DisplayNames(["es"], {type:"region"});
 const fold = s => String(s).trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -30,3 +30,15 @@ export function checkPhone(value, expectedCountry="") {
 }
 export const normalizePhone = value => checkPhone(value).number;
 export const sendablePhone = guest => !!guest.phone && checkPhone(guest.phone,guest.phoneCountry).number===guest.phone;
+
+export const dialingCountries = getCountries().map(code => ({
+  code, name:names.of(code), prefix:"+"+getCountryCallingCode(code),
+  flag:String.fromCodePoint(...Array.from(code,letter=>127397+letter.charCodeAt(0)))
+})).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+
+export function editablePhone(value, expectedCountry) {
+  const checked=checkPhone(value);
+  const country=countries.get(fold(expectedCountry || "")) || checked.country || (checked.number ? "" : "MX");
+  const parsed=checked.number && parsePhoneNumberFromString(checked.number);
+  return {country, value:parsed && parsed.country===country ? parsed.nationalNumber : String(value || "")};
+}

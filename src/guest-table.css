@@ -24,8 +24,15 @@
 }
 
 .editableGuestCell{cursor:text}.editableGuestCell:hover,.editableGuestCell:focus-visible{background:#f1f5ed}
-.inlineGuestEdit{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}.inlineGuestEdit input,.inlineGuestEdit select{flex:1 1 7rem}
-.guestGrid .inlineGuestEdit button{padding:.3rem}.inlineGuestEdit small{flex-basis:100%;color:#893f35}
+.guestGrid .inlineGuestEdit {display:flex;align-items:baseline;flex-wrap:wrap;gap:0;min-width:0;margin:0;padding:0;border-bottom:1.5px solid #476957}
+.guestGrid .inlineGuestEdit :is(input,select) {font:inherit;color:inherit;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent;padding:0;margin:0;min-width:0;width:0;flex:1;caret-color:#204d39}
+.guestGrid .inlineGuestEdit :is(input,select):focus-visible {outline:0;box-shadow:none}
+.inlineGuestEdit small {flex-basis:100%;color:#893f35;white-space:normal}
+.guestGrid .dialCode {display:inline-flex;position:relative;flex:none;align-items:center;margin-right:.4em;font-size:.86em;white-space:nowrap}
+.guestGrid .dialCode:after {content:"▾";font-size:.75em;margin-left:.2em}
+.guestGrid .dialCode select {position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer}
+.guestGrid .dialCode:focus-within {outline:1px solid #476957;outline-offset:2px}
+.guestGrid .guestDraft td:has(.dialCode) .guestCellEditor {display:inline-block;width:11ch;min-width:0}
 
 .guestGrid th { vertical-align: top; text-align: left; }
 .guestGrid th .guestColumnFilter {
@@ -41,3 +48,5 @@
 .guestPhone small {display:block;font-size:.75rem;}
 .phoneWarning {color:#895421;white-space:normal;max-width:26ch;}
 .phoneRegion {color:var(--muted);}
+
+.guestGrid .inlineGuestEdit .dialCode select{width:100%}

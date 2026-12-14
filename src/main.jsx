@@ -1121,6 +1121,7 @@ function App() {
                                 "Estado",
                                 "Alimentación",
                                 "Transporte",
+                                "Ciudad",
                                 "Mesa",
                               ],
                               ...w.guests.map((g) => [
@@ -1136,6 +1137,7 @@ function App() {
                                 g.status,
                                 g.diet,
                                 g.ride,
+                                g.city || "",
                                 seatingTables(w).find(t=>t.id===g.tableId)?.number ?? "",
                               ]),
                             ])
