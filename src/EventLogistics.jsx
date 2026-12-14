@@ -1,3 +1,4 @@
+import Choice from "./Choice.jsx";
 import React,{useState} from "react";
 import {detailFields,eventDefaults} from "./event-details.js";
 import {clockParts,clockText} from "./event-time.js";
@@ -20,9 +21,9 @@ function TimeField({label,value,onChange}) {
   const started=!!(time.hour || time.minute || time.period);
   return <fieldset className="eventClock"><legend>{label}</legend><div>
     {[["hour","Hora",hours],["minute","Minutos",minutes],["period","AM/PM",["AM","PM"]]].map(([key,title,options])=>
-      <select key={key} aria-label={label+" · "+title} value={time[key]} required={started} onChange={e=>select(key,e.target.value)}>
+      <Choice key={key} aria-label={label+" · "+title} value={time[key]} required={started} onChange={e=>select(key,e.target.value)}>
         <option value="">{title}</option>{options.map(v=><option key={v} value={v}>{v}</option>)}
-      </select>)}</div>
+      </Choice>)}</div>
     {value && !clockParts(value) && <small>Hora guardada: {value}</small>}
   </fieldset>;
 }

@@ -1,3 +1,4 @@
+import DateField from "./DateField.jsx";
 import EventLogistics from "./EventLogistics.jsx";
 import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Heart, Sparkles, Flower2, Cake, Utensils, Mic, CalendarDays, Upload} from "lucide-react";
@@ -36,7 +37,7 @@ export default function EventSetup({save,finish,back}) {
     {step===0 && <div className="tcOccasions">{eventTypes.map((type,i)=>{const Icon=icons[i]||CalendarDays;return <button key={type} aria-pressed={event.eventType===type}
       onClick={()=>{setEvent({...event,eventType:type});setStep(1);}}><Icon size={24}/>{type}</button>;})}</div>}
     {step===1 && <form onSubmit={details}><label>{event.eventType==="Boda"?"Nombres de la pareja":"Nombre del evento"}<input required value={event.couple} placeholder={event.eventType==="Boda"?"Ej. Sofía y Santiago":"Ej. Los quince de Valentina"} onChange={e=>setEvent({...event,couple:e.target.value})}/></label>
-      <div className="eventDateRow"><label>Fecha del evento<input type="date" required min={today} value={event.date} onChange={e=>setEvent({...event,date:e.target.value})}/></label>
+      <div className="eventDateRow"><label>Fecha del evento<DateField required min={today} value={event.date} onChange={e=>setEvent({...event,date:e.target.value})}/></label>
       <fieldset><legend>Cierre de confirmaciones</legend><div>{[3,7,14].map(n=><button key={n} type="button" aria-pressed={lead===n} onClick={()=>setLead(n)}>{n} días antes</button>)}</div>
       {deadline && <small>Recibe respuestas hasta el {dateLabel(deadline)}.</small>}</fieldset></div>
       <details><summary>Agregar ubicación (opcional)</summary><EventLocation value={event} change={setEvent}/></details>

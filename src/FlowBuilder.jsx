@@ -1,3 +1,4 @@
+import DateField from "./DateField.jsx";
 import {calendarError, calendarSlots, presets, sendDate, sendRule, slotNames} from "./send-calendar.js";
 import {mexicoDate} from "./portfolio.js";
 import "./send-calendar.css";
@@ -33,15 +34,15 @@ function SendCalendar({event,flow,onChange}) {
     {calendarSlots(flow).map(slot=>{
       const rule=sendRule(event,slot), date=sendDate(event,slot), title=slotNames[slot];
       return <div className="sendCalendarRow" key={slot}><strong>{title}</strong>
-        <select aria-label={"Programación de "+title} value={rule.mode==="before"?rule.days:rule.mode} onChange={e=>{
+        <Choice aria-label={"Programación de "+title} value={rule.mode==="before"?rule.days:rule.mode} onChange={e=>{
           const v=e.target.value;
           update(slot,v==="now"?{mode:"now"}:v==="date"?{mode:"date",date:date||today}:{mode:"before",days:Number(v)});
         }}>
           {slot==="invite" && <option value="now">Al programar la campaña</option>}
           {presets.map(n=><option key={n} value={n}>{n} {n===1?"día":"días"} antes del evento</option>)}
           <option value="date">Fecha específica</option>
-        </select>
-        <input type="date" aria-label={"Fecha de "+title} value={date} max={slot==="invite" || slot.startsWith("followup")?event.deadline:event.date} onChange={e=>update(slot,{mode:"date",date:e.target.value})}/>
+        </Choice>
+        <DateField aria-label={"Fecha de "+title} value={date} max={slot==="invite" || slot.startsWith("followup")?event.deadline:event.date} onChange={e=>update(slot,{mode:"date",date:e.target.value})}/>
         {date && date<today && <small>Fecha pasada</small>}
       </div>;
     })}

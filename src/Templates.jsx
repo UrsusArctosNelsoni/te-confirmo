@@ -221,13 +221,13 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
         <div>
           <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard} onReset={()=>{setCustom(false);setEnding(defaultEnding(stage));setSurveyReply(surveyReplies[0][1]);}}/>
           <label>Mensaje de cierre
-            <select value={custom?"custom":ending} onChange={e=>{
+            <Choice value={custom?"custom":ending} onChange={e=>{
               const v=e.target.value;setCustom(v==="custom");setEnding(v==="custom"?"":v);
             }}>
               <option value="">Sin mensaje de cierre</option>
               {choices.map(text=><option key={text} value={text}>{stage==="thanks" ? thanksClosings.get(text) : text}</option>)}
               <option value="custom">Escribir mi propio cierre</option>
-            </select>
+            </Choice>
           </label>
           {custom && <label>Tu mensaje de cierre<textarea value={ending} maxLength={800} onChange={e=>setEnding(e.target.value)}/></label>}
           {!custom && ending && <div className="tcClosingPreview" role="status">
@@ -236,10 +236,10 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
           </div>}
           {stage==="thanks" && guestChoices(draft,index,1,1) && <>
             <label>Respuesta automática al completar el menú
-              <select value={surveyReply} onChange={e=>setSurveyReply(e.target.value)}>
+              <Choice value={surveyReply} onChange={e=>setSurveyReply(e.target.value)}>
                 {surveyReplies.map(([title,text])=><option key={title} value={text}>{title}</option>)}
                 <option value="">Sin respuesta automática</option>
-              </select>
+              </Choice>
             </label>
             {surveyReply && <div className="tcClosingPreview" role="status"><small>Después de la última respuesta</small><p>{surveyReply}</p></div>}
           </>}

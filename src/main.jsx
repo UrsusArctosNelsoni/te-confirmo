@@ -1,3 +1,4 @@
+import DateField from "./DateField.jsx";
 import {pendingManualInvitation} from "./phone.js";
 import EventLogistics from "./EventLogistics.jsx";
 import DeliveryReport from "./DeliveryReport.jsx";
@@ -458,11 +459,10 @@ function WeddingForm({ w, save, close, user }) {
         <label>Tipo de evento<Choice value={d.eventType || "Boda"} onChange={e=>D({...d,eventType:e.target.value})}>{eventTypes.map(t=><option key={t}>{t}</option>)}</Choice></label>
         {fld("couple", (d.eventType || "Boda")==="Boda" ? "Nombres de la pareja" : "Nombre del evento", "text", true)}
         <div className="formGrid">
-          {fld("date", "Fecha del evento", "date", true)}
+          <label>Fecha del evento<DateField required value={d.date} onChange={e=>D({...d,date:e.target.value})}/></label>
           <label>
             Fecha límite de RSVP
-            <input
-              type="date"
+            <DateField
               required
               max={d.date}
               value={deadline}

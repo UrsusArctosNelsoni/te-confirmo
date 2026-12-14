@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {ChevronDown,Check} from "lucide-react";
 import "./choice.css";
 const fold=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-export default function Choice({children,value,onChange,disabled,renderLabel,className="",placeholder="Seleccionar",...props}){
+export default function Choice({children,value,onChange,disabled,renderLabel,triggerLabel,menuWidth,required,className="",placeholder="Seleccionar",...props}){
   const ref=useRef(null),popup=useRef(null),search=useRef(null),id=useId();
   const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[pos,setPos]=useState(null),[idx,setIdx]=useState(0);
   const options=Children.toArray(children).filter(React.isValidElement).map(el=>{
@@ -19,7 +19,7 @@ export default function Choice({children,value,onChange,disabled,renderLabel,cla
     if(!open)return;
     function place(){const r=ref.current.getBoundingClientRect(),below=innerHeight-r.bottom-8,above=r.top-8;
       const up=below<190&&above>below;
-      setPos({left:Math.max(4,Math.min(r.left,innerWidth-r.width-4)),width:r.width,maxHeight:Math.max(90,Math.min(310,up?above:below)),...(up?{bottom:innerHeight-r.top+3}:{top:r.bottom+3})});}
+      setPos({left:Math.max(4,Math.min(r.left,innerWidth-Math.max(r.width,menuWidth||0)-4)),width:Math.min(innerWidth-8,Math.max(r.width,menuWidth||0)),maxHeight:Math.max(90,Math.min(310,up?above:below)),...(up?{bottom:innerHeight-r.top+3}:{top:r.bottom+3})});}
     place();window.addEventListener("resize",place);window.addEventListener("scroll",place,true);
     return ()=>{window.removeEventListener("resize",place);window.removeEventListener("scroll",place,true);};
   },[open]);
@@ -35,10 +35,11 @@ export default function Choice({children,value,onChange,disabled,renderLabel,cla
     if(e.key==="Tab"){close();}
   }
   return <><button type="button" ref={ref} {...props} className={"tcChoice "+className} aria-haspopup="listbox" aria-expanded={open} aria-controls={open?id:undefined} disabled={disabled}
-    onClick={()=>open?close():show()} onKeyDown={e=>{if(e.key==="ArrowDown"){e.preventDefault();show();}}}><span>{selected ? (renderLabel ? renderLabel(selected) : selected.label) : placeholder}</span><ChevronDown size={15}/></button>
+    onClick={()=>open?close():show()} onKeyDown={e=>{if(e.key==="ArrowDown"){e.preventDefault();show();}}}><span>{triggerLabel ?? (selected ? (renderLabel ? renderLabel(selected) : selected.label) : placeholder)}</span><ChevronDown size={15}/></button>
+    {required && <input className="tcValidation" aria-hidden="true" tabIndex={-1} value={value??""} required onChange={()=>{}} onInvalid={e=>{e.preventDefault();ref.current?.focus();show();}}/>}
     {open&&pos&&createPortal(<div ref={popup} className="tcMenu" style={pos} onKeyDown={keys} tabIndex={-1}>
       {options.length>9 && <input ref={search} autoComplete="off" aria-label="Buscar opción" placeholder="Buscar…" value={query} onChange={e=>{setQuery(e.target.value);setIdx(0);}}/>}
       <div role="listbox" id={id} aria-label={props["aria-label"]||"Opciones"}>{matches.map((o,i)=><button key={o.value+"-"+i} id={id+"-"+i} role="option" aria-selected={o.value===String(value)}
         type="button" tabIndex={-1} disabled={o.disabled} className={idx===i?"focused":""} onClick={()=>pick(o)}>{renderLabel ? renderLabel(o) : o.label}{o.value===String(value)&&<Check size={14}/>}</button>)}
-        {!matches.length&&<small>Sin coincidencias</small>}</div></div>,ref.current.closest("dialog[open]")||document.body)}</>;
+        {!matches.length&&<small>Sin coincidencias</small>}</div></div>,ref.current.closest("[popover],.inlineGuestEdit,dialog[open]")||document.body)}</>;
 }

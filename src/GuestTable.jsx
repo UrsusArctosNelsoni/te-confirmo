@@ -85,8 +85,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       className:"guestColumnFilter", "aria-label":"Filtrar por "+label,
       value:filters[key] || "", onChange:e=>setFilters({...filters,[key]:e.target.value})
     };
-    if (options[key]) return <select {...props}><option value="">Todos</option>
-      {options[key].map(([v,text])=><option key={v} value={v}>{text}</option>)}</select>;
+    if (options[key]) return <Choice {...props}><option value="">Todos</option>
+      {options[key].map(([v,text])=><option key={v} value={v}>{text}</option>)}</Choice>;
     const numeric = key==="seats" || key==="confirmed";
     return <input {...props} type={numeric?"number":"search"} min={numeric?0:undefined}
       placeholder={numeric?"N.º":key==="phone"?"Tel. o correo":"Buscar"}/>;
@@ -165,11 +165,11 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing)return;
         if(e.key==="Escape"){e.preventDefault();cancel();}
-        if(e.key==="Enter" && e.target.tagName!=="SELECT"){e.preventDefault();commitCell(row,key);}
+        if(e.key==="Enter" && !e.target.closest("button, .tcMenu")){e.preventDefault();commitCell(row,key);}
       }}>
       {key==="phone" && <DialCode value={cell.country} onChange={country=>update({country})}/>}
-      {key==="table"?<select {...props}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</select>:
-       key==="status"?<select {...props}>{["Pendiente","Confirmado","Declinado","Revisar"].map(s=><option key={s}>{s}</option>)}</select>:
+      {key==="table"?<Choice {...props}><option value="">Sin asignar</option>{tableList.map(t=><option key={t.id} value={t.id}>Mesa {t.number}</option>)}</Choice>:
+       key==="status"?<Choice {...props}>{["Pendiente","Confirmado","Declinado","Revisar"].map(s=><option key={s}>{s}</option>)}</Choice>:
         <input {...props} readOnly={busy} type={key==="phone"?"tel":"text"} inputMode={["seats","confirmed"].includes(key)?"numeric":undefined}/>}
       {cellError && <small role="alert">{cellError}</small>}
     </form>;
