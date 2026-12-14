@@ -1,3 +1,4 @@
+import {detailNotes,detailValues,detailError} from "../src/event-details.js";
 import {slotIndex} from "../src/flow.js";
 import { stageMessage } from "../src/journey.js";
 import {
@@ -82,14 +83,16 @@ export function payload(w, g, kind) {
     const content = w.eventDetailContent?.[index] || {};
     const media = content.media || {kind:"none"};
     const address = content.address?.trim();
+    const [transport,tips]=detailNotes(w,index);
     const logistics = [
-      w.arrivalTransport && "Transporte: "+w.arrivalTransport,
-      w.arrivalTips && "Recomendaciones: "+w.arrivalTips,
+      transport && "Transporte: "+transport,
+      tips && "Recomendaciones: "+tips,
       address && address+" · https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)
     ].filter(Boolean).join(" · ");
     const key = media.kind + (logistics ? "_details" : "");
     const variants = JSON.parse(process.env.META_EVENT_DETAILS_TEMPLATES || "[]")[index];
     const edited = templateOverride(w,"eventDetails",index);
+    if(edited && detailError(edited,detailValues(w,index)))throw Error("Revisa los datos en Detalles del evento.");
     name = edited ? approvedCustom(w,"eventDetails",key,edited) : variants?.[key];
     values = stageMessage(w,g,"eventDetails",index).values;
     if (logistics) values.push(logistics);

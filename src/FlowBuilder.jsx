@@ -139,8 +139,6 @@ export default function FlowBuilder({w,save,demo,Dialog}) {
           {(demo || w.entitlements?.eventDetails === true) && <label className="fbSwitchLine"><span>Compartir detalles del evento</span>
             <input type="checkbox" role="switch" checked={f.eventDetails} disabled={!demo && f.limit <= 1 + Number(f.thanks) + Number(f.directions)} onChange={e=>patch({sendEventDetails:e.target.checked})}/>
           </label>}
-          {f.eventDetails && <div className="fbDetailFields"><label>Indicaciones de transporte<textarea value={draft.arrivalTransport || ""} onChange={e=>patch({arrivalTransport:e.target.value})}/></label>
-            <label>Recomendaciones<textarea value={draft.arrivalTips || ""} onChange={e=>patch({arrivalTips:e.target.value})}/></label></div>}
         </div>
       </div>
       <SendCalendar event={draft} flow={f} onChange={patch}/>
