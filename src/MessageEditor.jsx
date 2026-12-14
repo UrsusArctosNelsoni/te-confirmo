@@ -25,7 +25,7 @@ function read(node) {
   return text;
 }
 
-export default function MessageEditor({stage,value,change,error,original}) {
+export default function MessageEditor({stage,value,change,error,original,onReset}) {
   const root = useRef(null), saved = useRef(null), dragging = useRef(null), last = useRef(null);
   const id = useId(), fields = customFields[stage];
   const [resetVersion,setResetVersion]=useState(0);
@@ -124,6 +124,7 @@ export default function MessageEditor({stage,value,change,error,original}) {
         last.current=null;
         dragging.current=null;
         change(original);
+        onReset?.();
         setResetVersion(version=>version+1);
       }}>Restablecer texto original</button>
     </div>

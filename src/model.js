@@ -1,3 +1,4 @@
+import {defaultEnding,endingFor} from "./message-ending.js";
 import {detailFields} from "./event-details.js";
 import {checkPhone, normalizePhone} from "./phone.js";
 export {normalizePhone} from "./phone.js";
@@ -94,7 +95,11 @@ export function templateOverride(w, stage, index) {
   return legacy || undefined;
 }
 export const invitationText = w => templateOverride(w, "invite", w.design) ?? eventCopy(w,templates[w.design][1]);
-export const question = "¿Confirmas tu asistencia?";
+export const question=defaultEnding("invite");
+export function invitationEnding(w,g) {
+  const fields=messageFields(w,g,"invite");
+  return endingFor(w,"invite",w.design).replace(/\{(\w+)\}/g,(token,key)=>fields[key] ?? token);
+}
 export const details = (w) =>
   [
     w.venue,

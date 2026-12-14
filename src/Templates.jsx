@@ -1,3 +1,4 @@
+import {endings,endingFor,defaultEnding,withEnding} from "./message-ending.js";
 import {LogisticsField} from "./EventLogistics.jsx";
 import {detailFields,detailValues,detailNotes,detailError,detailStarters} from "./event-details.js";
 import EventDetailContent from "./EventDetailContent.jsx";
@@ -17,7 +18,7 @@ import {
   Image as Picture,
   MessageCircle,
 } from "lucide-react";
-import { templates, customError, question, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
+import { templates, customError, invitationEnding, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
 import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
@@ -60,7 +61,7 @@ export function InvitationPreview({ w, g, media = mediaFor(w), onReply }) {
           <div className="bubble">
             <AttachmentPreview media={media} />
             <p>{invite(w, g)}</p>
-            <strong>{question}</strong>
+            {invitationEnding(w,g) && <strong>{invitationEnding(w,g)}</strong>}
             <span>10:24 ✓✓</span>
             <div className="replyKeys">
               {["Sí", "No"].map((value) => (
@@ -118,9 +119,15 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const [tips,setTips]=useState(()=>detailNotes(w,index)[1] || "");
   const standard = isDetails ? detailStarters[index] : eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
   const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
+  const choices=endings[stage];
+  const [ending,setEnding]=useState(()=>endingFor(w,stage,index));
+  const [custom,setCustom]=useState(()=>Boolean(ending && !choices.includes(ending)));
+  const closingText={...w.templateEndings?.[stage]};
+  if(ending===defaultEnding(stage))delete closingText[index]; else closingText[index]=ending;
+  const complete=withEnding(copy,ending);
   const info={...savedDetails,address,fields,transport:transport===(w.arrivalTransport || "") ? undefined : transport,tips:tips===(w.arrivalTips || "") ? undefined : tips};
   const fieldValues=detailValues({...w,eventDetailContent:{...w.eventDetailContent,[index]:info}},index);
-  const copyError = customError(stage, copy) || (isDetails && detailError(copy,fieldValues));
+  const copyError = customError(stage,copy) || (ending!==defaultEnding(stage) && customError(stage,complete)) || (isDetails && detailError(complete,fieldValues));
   const stageText = { ...w.templateText?.[stage] };
   if (isDetails || copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
   else delete stageText[index];
@@ -139,6 +146,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
     ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {...info, media}}}),
+    templateEndings:{...w.templateEndings,[stage]:closingText},
     templateText: {...w.templateText, [stage]:stageText},
   };
   async function upload(file) {
@@ -202,8 +210,19 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     <Dialog title={(isInvite ? templates : stages[stage].options)[index][0]} close={close}>
       <div className="templateEditor">
         <div>
-          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard}/>
-          {isDetails && Object.keys(detailFields).filter(key=>copy.includes("{"+key+"}")).map(key=>
+          <MessageEditor stage={stage} value={copy} change={setCopy} error={copyError} original={standard} onReset={()=>{setCustom(false);setEnding(defaultEnding(stage));}}/>
+          <label>Mensaje de cierre
+            <select value={custom?"custom":ending} onChange={e=>{
+              const v=e.target.value;setCustom(v==="custom");setEnding(v==="custom"?"":v);
+            }}>
+              <option value="">Sin mensaje de cierre</option>
+              {choices.map(text=><option key={text} value={text}>{text}</option>)}
+              <option value="custom">Escribir mi propio cierre</option>
+            </select>
+          </label>
+          {custom && <label>Tu mensaje de cierre<textarea value={ending} maxLength={800} onChange={e=>setEnding(e.target.value)}/></label>}
+          {!custom && ending && <p>{ending}</p>}
+          {isDetails && Object.keys(detailFields).filter(key=>complete.includes("{"+key+"}")).map(key=>
             <LogisticsField key={key} field={key} value={fieldValues[key]} onChange={value=>setFields({...fields,[key]:value})}/>)} 
           {isDetails && <details><summary>Indicaciones adicionales</summary>
             <label>Transporte<input value={transport} onChange={e=>setTransport(e.target.value)}/></label>
@@ -276,11 +295,11 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
       {error && <p role="alert">{error}</p>}
       <button
         className="primary templateApply"
-        disabled={busy || Boolean(copyError) || ((isInvite || isDetails) && !valid)}
+        disabled={busy || Boolean(copyError) || (custom && !ending.trim()) || ((isInvite || isDetails) && !valid)}
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(isInvite ? {...draft,design:w.design} : {...w,templateText:draft.templateText,...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
+            if (await save(isInvite ? {...draft,design:w.design} : {...w,templateEndings:draft.templateEndings,templateText:draft.templateText,...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",
@@ -424,7 +443,7 @@ export default function Gallery({ w, save, user, Dialog }) {
                   {invite(
                     { ...w, design: index },
                     w.guests[0] || { name: "María José", seats: 2 },
-                  )}
+                  )} {invitationEnding({...w,design:index},example)}
                 </p>
                 {cardActions(index, name)}
               </div>
