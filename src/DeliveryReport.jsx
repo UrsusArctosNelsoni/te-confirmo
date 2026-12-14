@@ -1,3 +1,4 @@
+import {pendingManualInvitation, needsManualInvitation} from "./phone.js";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {db} from "./store.js";
 import {checkPhone,sendablePhone} from "./phone.js";
@@ -48,12 +49,20 @@ export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeA
     onTotals({issues:groups.reduce((n,g)=>n+g.issues.length,0),
       sent:rows.filter(r=>r.kind==="invite" && ["sent","delivered","read"].includes(r.state)).length,simulated});
   },[live,sample,failure,cloud,onTotals,w.demoInvites]);
+  const manualGuests=simulated ? [] : w.guests.filter(pendingManualInvitation);
+  async function markContacted(guest) {
+    setBusy(true);
+    try {
+      await save({...w,guests:w.guests.map(g=>g.id===guest.id ? {...g,manuallyContactedPhone:g.phone} : g)});
+    } finally {setBusy(false);}
+  }
   const visible=attention?groups.filter(g=>g.issues.length):groups;
   const current=r=>simulated?{id:r.guest,name:r.name,phone:examplePhones[r.guest]??r.phone}:guests.get(r.guest);
   const typed=r=>drafts[r.id]??current(r)?.phone??r.phone;
   const changed=r=>typed(r)!==current(r)?.phone;
   function ready(r,phone=current(r)?.phone) {
     const g=current(r);
+    if ((r.kind==="invite" || /^reminder[1-3]$/.test(r.kind)) && needsManualInvitation({phone})) return false;
     return r.retryAvailable!==false && r.state==="failed" && g && g.status!=="Declinado" &&
       sendablePhone({...g,phone}) && (!(r.kind==="receipt" || r.kind.startsWith("count:")) || phone===r.phone);
   }
@@ -101,7 +110,13 @@ export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeA
     {simulated && <p>Ejemplo · 200 invitaciones. Los reenvíos se simulan en pantalla.</p>}
     {!simulated && failure && <p role="alert">{failure}</p>}
     {notice && <p role="status">{notice}</p>}
-    {attention && !visible.length && !failure && <p role="status">{cloud && !simulated && live===null?"Consultando envíos…":"No hay mensajes que requieran atención."}</p>}
+    {manualGuests.length>0 && <article className="deliveryBatch"><h3>Seguimiento manual · Estados Unidos</h3>
+      <p>Contacta personalmente a estos invitados. Las invitaciones y los seguimientos automáticos por WhatsApp están desactivados para sus números.</p>
+      <div className="deliveryScroll"><table><thead><tr><th>Invitado</th><th>Teléfono</th><th>Seguimiento</th></tr></thead>
+      <tbody>{manualGuests.map(g=><tr key={g.id}><td>{g.name}</td><td>{g.phone}</td><td>
+        <button disabled={busy} onClick={()=>markContacted(g)}>Marcar como contactado</button>
+      </td></tr>)}</tbody></table></div></article>}
+    {attention && !manualGuests.length && !visible.length && !failure && <p role="status">{cloud && !simulated && live===null?"Consultando envíos…":"No hay mensajes que requieran atención."}</p>}
     {visible.map(group=>{
       const corrected=group.issues.filter(r=>ready(r) && current(r).phone!==r.phone && !changed(r)).slice(0,1000);
       const days=[...group.sentDays].sort();
@@ -125,7 +140,7 @@ export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeA
             <td>{r.state==="failed" && current(r)?<><input type="tel" aria-label={"Teléfono de "+current(r).name} value={typed(r)} onChange={e=>setDrafts({...drafts,[r.id]:e.target.value})}/>
               {changed(r) && <button disabled={busy} onClick={()=>act([r],false)}>Guardar</button>}</>:r.phone}</td>
             <td>{r.state==="failed" && current(r) && (r.retryAvailable===false?<small>Reenvíos pendientes de activación.</small>:
-              <button disabled={busy} onClick={()=>act([r],true)}>{changed(r)?"Guardar y reenviar":"Reenviar"}</button>)}</td></tr>)}</tbody></table></div></div>}
+              <button disabled={busy || !ready(r,typed(r))} onClick={()=>act([r],true)}>{changed(r)?"Guardar y reenviar":"Reenviar"}</button>)}</td></tr>)}</tbody></table></div></div>}
       </article>;
     })}</section>;
 }
