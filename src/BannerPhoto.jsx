@@ -21,6 +21,27 @@ export default function BannerPhoto({event,savePhoto,notify,Dialog,setup=false})
   const input=useRef(null),trigger=useRef(null);
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
   const [photo,setPhoto]=useState(""),[crop,setCrop]=useState(defaultCrop),[ratio,setRatio]=useState(6);
+  const drag=useRef(null);
+  function startDrag(e){
+    if(busy || !e.isPrimary || e.button!==0) return;
+    const frame=e.currentTarget;
+    const image=frame.querySelector("img");
+    if(!image.naturalWidth || !image.naturalHeight) return;
+    const {width,height}=frame.getBoundingClientRect();
+    const scale=Math.max(width/image.naturalWidth,height/image.naturalHeight)*crop.zoom;
+    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,crop,
+      overflowX:image.naturalWidth*scale-width,overflowY:image.naturalHeight*scale-height};
+    frame.setPointerCapture(e.pointerId);
+  }
+  function moveDrag(e){
+    const start=drag.current;
+    if(!start || start.id!==e.pointerId) return;
+    const position=(initial,delta,overflow)=>overflow>0.5
+      ? Math.max(0,Math.min(100,initial-100*delta/overflow)) : initial;
+    setCrop({...start.crop,
+      x:position(start.crop.x,e.clientX-start.x,start.overflowX),
+      y:position(start.crop.y,e.clientY-start.y,start.overflowY)});
+  }
   function edit(){
     const box=trigger.current.closest(".banner")?.getBoundingClientRect();
     setRatio(box?.height?box.width/box.height:6);
@@ -50,9 +71,10 @@ export default function BannerPhoto({event,savePhoto,notify,Dialog,setup=false})
   }
   return <><button ref={trigger} type="button" className={setup?"":"eventCoverButton"} aria-label="Editar foto de portada" title="Editar foto de portada" onClick={edit}><Camera size={18}/>{setup && (event.bannerPhoto?"Editar foto de portada":"Elegir foto de portada")}</button>
     {open && createPortal(<Dialog title="Foto de portada" close={()=>{if(!busy)setOpen(false);}}>
-      <div className="coverFrame" style={{aspectRatio:ratio}}><CoverImage src={photo} crop={crop}/></div>
+      <div className="coverFrame" style={{aspectRatio:ratio,touchAction:"none",userSelect:"none",cursor:busy?"default":"grab"}} onPointerDown={startDrag} onPointerMove={moveDrag} onLostPointerCapture={()=>{drag.current=null;}}><CoverImage src={photo} crop={crop}/></div>
+      <p>Arrastra la foto para encuadrarla. Usa el zoom para acercar o alejar.</p>
       <fieldset className="coverControls" disabled={busy}>
-        {[[ "zoom","Acercamiento",1,3,.05 ],["x","Posición horizontal",0,100,1],["y","Posición vertical",0,100,1]].map(([key,label,min,max,step])=><label key={key}>{label}<input type="range" min={min} max={max} step={step} value={crop[key]} onChange={e=>setCrop({...crop,[key]:Number(e.target.value)})}/></label>)}
+        {[[ "zoom","Zoom · "+Math.round(crop.zoom*100)+" %",1,3,.01 ],["x","Posición horizontal",0,100,1],["y","Posición vertical",0,100,1]].map(([key,label,min,max,step])=><label key={key}>{label}<input type="range" min={min} max={max} step={step} value={crop[key]} onChange={e=>setCrop({...crop,[key]:Number(e.target.value)})}/></label>)}
         <input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files[0];e.target.value="";void select(file);}}/>
         <div className="actions"><button type="button" onClick={()=>input.current.click()}>Reemplazar foto</button><button type="button" className="primary" onClick={apply}>Guardar portada</button></div>
       </fieldset>
