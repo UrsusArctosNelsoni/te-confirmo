@@ -28,6 +28,14 @@ export function checkPhone(value, expectedCountry="") {
   if(country && parsed.country!==country) return invalid("El prefijo no corresponde al país indicado.");
   return {number:parsed.number, country:parsed.country, label:parsed.country ? names.of(parsed.country) : "+"+parsed.countryCallingCode, error:""};
 }
+export function needsManualInvitation(guest) {
+  return guest.phone?.startsWith("+1") && checkPhone(guest.phone).country === "US";
+}
+
+export function pendingManualInvitation(guest) {
+  return guest.status === "Pendiente" && needsManualInvitation(guest) && guest.manuallyContactedPhone !== guest.phone;
+}
+
 export const normalizePhone = value => checkPhone(value).number;
 export const sendablePhone = guest => !!guest.phone && checkPhone(guest.phone,guest.phoneCountry).number===guest.phone;
 
