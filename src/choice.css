@@ -2,15 +2,18 @@
 .tcDate{display:block;position:relative;width:100%}
 input.tcValidation{position:absolute!important;width:1px!important;height:1px!important;margin:0!important;padding:0!important;opacity:0;pointer-events:none;clip-path:inset(50%)}
 .tcCalendar{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(310px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:12px;border:1px solid #becbbb;border-radius:12px;background:#fffefa;color:#204436;box-shadow:0 6px 22px #16372826;font:inherit}
-.tcMonths{display:grid;grid-template-columns:auto minmax(0,1fr) max-content auto;align-items:center;gap:4px}
-.tcMonths > .tcChoice[aria-label="Año"]{width:max-content;padding-inline:.5em;gap:.35em;font-variant-numeric:tabular-nums}
-.tcMonths > .tcChoice[aria-label="Año"] > span{min-width:4ch;flex:none}
+.tcMonths{display:grid;grid-template-columns:2.1rem minmax(0,1fr) 2.1rem;align-items:center;gap:4px}
+.tcMonths button{display:inline-flex;align-items:center;justify-content:center;min-height:34px}
+.tcMonths .tcCalendarHeading{gap:.35rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tcCalendarHeading[aria-expanded=true] svg{transform:rotate(180deg)}
+.tcMonthGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:8px}
+.tcMonthGrid button{min-height:38px;text-transform:capitalize}
 .tcCalendar button{font:inherit;color:inherit;background:transparent;border:0;border-radius:6px;padding:5px;cursor:pointer}
 .tcCalendar button:hover:not(:disabled),.tcCalendar button:focus-visible{background:#e8f0e5}
 .tcCalendar button:disabled{opacity:.35;cursor:default}
 .tcDays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;align-items:center;margin-top:10px;gap:2px}
 .tcDays small{padding:4px;color:#596e61}
 .tcDays button{min-height:32px}
-.tcDays button[aria-pressed=true]{background:#244d3e;color:white}
+.tcMonthGrid button[aria-pressed=true],.tcDays button[aria-pressed=true]{background:#244d3e;color:white}
 .guestGrid .dialCode:after{display:none}
 .guestGrid .dialCode .tcChoice{width:auto;padding:.2em;gap:.2em}
