@@ -13,6 +13,7 @@ export function summarize(event,flow,jobs) {
     return groups.get(key);
   }
   for(const job of jobs) {
+    if (job.state === "skipped" && job.detail === "Seguimiento manual (EE. UU.)") continue;
     const slot=job.kind.startsWith("count:")?"count":slots[job.kind] || job.kind;
     const first=job.failures?.[0];
     const origin=first?.due || first?.attempted_at || job.due;
