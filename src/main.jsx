@@ -4,6 +4,7 @@ import Choice from "./Choice.jsx";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  CircleAlert,
   ArrowUpRight,
   ArrowRight,
   Flower2,
@@ -554,7 +555,7 @@ function GuestForm({ g, save, close }) {
     </Dialog>
   );
 }
-function Messages({ w, save, cloud, notify, editGuests }) {
+function Messages({ w, save, cloud, notify, editGuests,attention,closeAttention,onTotals }) {
   const [refreshKey, refreshReport] = useState(0);
   const [person, P] = useState(w.guests.find((g) => g.status === "Pendiente")?.id || w.guests[0]?.id || ""),
     [stage, setStage] = useState("invite"),
@@ -628,7 +629,7 @@ function Messages({ w, save, cloud, notify, editGuests }) {
     }
   }
   return (
-    <><DeliveryReport w={w} cloud={cloud} save={save} refreshKey={refreshKey}/>
+    <><DeliveryReport w={w} cloud={cloud} save={save} refreshKey={refreshKey} attention={attention} closeAttention={closeAttention} onTotals={onTotals}/>
     <div className="split">
       <div className="panel">
         <h2>Preparar mensajes</h2>
@@ -761,7 +762,37 @@ function App() {
     window.addEventListener("popstate",sync);
     return ()=>window.removeEventListener("popstate",sync);
   },[]);
+  const [attention,setAttention]=useState(null);
+  const [delivery,setDelivery]=useState(null);
+  const eventId=w?.id;
+  const cloud=screen==="cloud";
+  const reportOpen=tab==="Mensajes";
+  const inEvent=!!eventId && !planId && !editingProfile && !(role==="planner" && overview);
+  const onTotals=React.useCallback(totals=>setDelivery({eventId,screen,totals}),[eventId,screen]);
+  const totals=delivery?.eventId===eventId && delivery.screen===screen ? delivery.totals : null;
+  const counts=totals?.simulated && !reportOpen ? null : totals;
+  useEffect(()=>{
+    if(!inEvent || reportOpen)return;
+    if(!cloud){onTotals({issues:0,sent:0});return;}
+    let active=true,pending=false;
+    async function refreshCounts(){
+      if(pending)return;
+      pending=true;
+      try{
+        const {data}=await db.auth.getSession();
+        const response=await fetch("/api/campaign?view=attention&id="+encodeURIComponent(eventId),{
+          headers:{Authorization:"Bearer "+data.session.access_token},cache:"no-store"});
+        if(!response.ok)throw Error();
+        const result=await response.json();
+        if(active)onTotals(result);
+      }catch{if(active)onTotals(null);}finally{pending=false;}
+    }
+    refreshCounts();
+    const timer=setInterval(refreshCounts,15000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[inEvent,reportOpen,cloud,eventId,onTotals]);
   function eventTab(value){
+    setAttention(null);
     if(value==="Plano de mesas" && w){
       const url=new URL(location.href);
       url.searchParams.set("plano",w.id);
@@ -1004,15 +1035,13 @@ function App() {
                     Editar evento <ArrowUpRight size={15} />
                   </button>
                 </div>
-                <div className="stats">
+                <div className="stats eventStats">
                   {[
                     [
                       Mail,
                       w.guests.length,
                       "Invitaciones",
-                      w.guests.length
-                        ? "Paquete de " + capacity(w.guests.length)
-                        : "Sin invitados",
+                      (counts ? counts.sent+" enviadas · " : "") + (w.guests.length ? "Paquete de "+capacity(w.guests.length) : "Sin invitados"),
                     ],
                     [
                       Users,
@@ -1034,6 +1063,12 @@ function App() {
                       <span>{detail}</span>
                     </div>
                   ))}
+                  <button type="button" className={"attentionCard"+(counts?.issues>0?" needsAttention":"")}
+                    onClick={()=>{eventTab("Mensajes");setAttention({eventId});}}>
+                    <CircleAlert size={18} aria-hidden="true"/><small>Requiere atención</small>
+                    <strong>{counts?.issues ?? "—"}</strong>
+                    <span>{counts ? (counts.issues ? "Ver mensajes con problemas" : "Sin problemas de envío") : "Consultar estado de envíos"}{counts?.simulated?" · Ejemplo":""}</span>
+                  </button>
                 </div>
                 <div className="tabs workspaceFolders" role="group" aria-label="Secciones del evento">
                   {["Invitados", ...(role === "planner" ? [] : ["Plano de mesas"]), "Plantillas", "Flujo de mensajes", "Mensajes"].map((x) => (
@@ -1057,6 +1092,7 @@ function App() {
                   />
                 ) : tab === "Mensajes" ? (
                   <Messages
+                    attention={attention?.eventId===w.id ? attention : null} closeAttention={()=>setAttention(null)} onTotals={onTotals}
                     editGuests={id=>{setPhoneGuest(id);T("Invitados");}}
                     key={w.id}
                     w={w}
