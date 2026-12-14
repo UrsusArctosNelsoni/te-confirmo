@@ -1,0 +1,9 @@
+.messageBody {min-height:9rem; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; padding:.8rem; background:#fffefa; border:1px solid #b8c8b7; border-radius:.6rem; cursor:text}
+.messageBody:focus-visible {outline:2px solid #416c54; outline-offset:2px}
+.messagePalette {margin:.6rem 0; padding:.65rem; border-radius:.55rem; background:#f4f6f0}
+.messagePalette > div {display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.45rem}
+.templateCopy .messageField {display:inline-block; vertical-align:baseline; color:#214e38; background:#e1efdc; border:1px solid #b4cfae; border-radius:.4rem; padding:0 .35em; cursor:grab; font-size:.92em; white-space:nowrap; user-select:none}
+.templateCopy .messageField:active {cursor:grabbing}
+.templateCopyInfo {gap:1rem; align-items:baseline}
+.templateCopyInfo small:last-child {white-space:nowrap}
+.movingMessageField .messagePalette {outline:2px dashed #53815b;outline-offset:2px}
