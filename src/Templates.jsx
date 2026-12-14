@@ -24,6 +24,8 @@ import { templates, customError, invitationEnding, invite, mediaFor, templateOve
 import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
+const galleryStages = ["invite","thanks","followup","followup2","reminder","eventDetails"];
+
 const styles = [
   "Clásicas",
   "Cercanas",
@@ -416,9 +418,9 @@ export default function Gallery({ w, save, user, Dialog }) {
         </label></div>
       </div>
       <div className="stageNav" aria-label="Etapas del mensaje">
-        {Object.entries(stages).filter(([key])=>key!=="eventDetails" || !user || w.entitlements?.eventDetails===true).map(([key, item]) => <button key={key}
+        {galleryStages.filter(key=>key!=="eventDetails" || !user || w.entitlements?.eventDetails===true).map(key => <button key={key}
           aria-pressed={stage === key} onClick={() => { setStage(key); F("Todas"); Q(""); O(null); }}>
-          {item.label}</button>)}
+          {stages[key].label}</button>)}
       </div>
       <p>{stages[stage].audience} {stage==="eventDetails" && "Actívalo en Flujo de mensajes."}</p>
       <small>Favoritas para el flujo: {starred.length} de 3. La seleccionada cuenta como favorita.</small>
