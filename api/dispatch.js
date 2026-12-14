@@ -108,7 +108,7 @@ export default async function handler(req, res) {
             }
           : choices ? {
               messaging_product:"whatsapp", to:g.phone.slice(1), type:"interactive",
-              interactive:{type:"list", body:{text:companion ? "Elige las preferencias de la persona "+seat+"." : stageMessage(w,g,"thanks").body}, ...choices}
+              interactive:{type:"list", body:{text:companion ? "Elige el menú de la persona "+seat+"." : stageMessage(w,g,"thanks").body}, ...choices}
             } : receipt
             ? {
                 messaging_product: "whatsapp",

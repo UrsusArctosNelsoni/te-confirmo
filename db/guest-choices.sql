@@ -12,7 +12,7 @@ begin
    select item->>'title' into label from jsonb_array_elements(j.outbound #> '{interactive,action,sections}') section,
      jsonb_array_elements(section->'rows') item where item->>'id'=reply;
  end if;
- if label is null or reply !~ '^pref:[1-9][0-9]*:(next|(meal|diet|ride)\.[a-z]+)$' then
+ if label is null or reply !~ '^pref:[1-9][0-9]*:(next|(food|meal|diet|ride)\.[a-z]+)$' then
    update public.receipts set review_reason='Unmatched preference selection' where id=msg;
    return;
  end if;
@@ -22,11 +22,11 @@ begin
  if g is null or g->>'phone' is distinct from sender or g->>'status' is distinct from 'Confirmado'
    or seat>coalesce((g->>'confirmed')::int,0) then return; end if;
  category:=split_part(split_part(reply,':',3),'.',1);
- if category='next' then
-   if seat<(g->>'confirmed')::int then
+ if category in ('food','next') and seat<(g->>'confirmed')::int then
      insert into public.jobs(wedding,guest,phone,kind,due) values(j.wedding,j.guest,sender,'preferences:'||(seat+1),now()) on conflict do nothing;
-   end if;
- else
+ end if;
+ if category<>'next' then
+   if category='food' then category:='diet'; end if;
    answers:=coalesce(g->'guestChoices','{}'::jsonb);
    person:=coalesce(answers->(seat::text),'{}'::jsonb);
    if (person->>(category||'At'))::timestamptz>received then return; end if;

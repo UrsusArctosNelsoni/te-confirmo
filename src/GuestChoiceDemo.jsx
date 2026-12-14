@@ -8,7 +8,7 @@ export default function GuestChoiceDemo({w,index,count,seat=1}) {
   if (!choices) return null;
   return <>
     <div className="bubble">
-      {seat>1 && <p>Elige las preferencias de la persona {seat}.</p>}
+      {seat>1 && <p>Elige el menú de la persona {seat}.</p>}
       <small>{choices.footer.text}</small>
       <div className="replyKeys"><button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{choices.action.button}</button></div>
       {open && choices.action.sections.map(section=><div key={section.title}><strong>{section.title}</strong>
@@ -17,6 +17,6 @@ export default function GuestChoiceDemo({w,index,count,seat=1}) {
         }}>{row.title}</button></div>)}</div>)}
     </div>
     {answers.map((row,i)=><p key={i} className="tcAnswer">{row.title}</p>)}
-    {answers.some(row=>row.id.endsWith(":next")) && <GuestChoiceDemo w={w} index={index} count={count} seat={seat+1}/>}
+    {answers.length>0 && seat<count && <GuestChoiceDemo w={w} index={index} count={count} seat={seat+1}/>}
   </>;
 }
