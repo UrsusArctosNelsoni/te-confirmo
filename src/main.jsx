@@ -60,7 +60,7 @@ import { stages, selection, stageMessage } from "./journey.js";
 import "./style.css";
 import {previewDay} from "./preview-calendar.js";
 import ChatPreviewFrame, { legacyPage } from "./ChatPreviewFrame.jsx";
-import BannerPhoto from "./BannerPhoto.jsx";
+import BannerPhoto,{CoverImage,coverSource} from "./BannerPhoto.jsx";
 import EventLocation from "./EventLocation.jsx";
 import EventSetup from "./EventSetup.jsx";
 import AccountEntry from "./AccountEntry.jsx";
@@ -1011,7 +1011,7 @@ function App() {
             </nav>
           </header>
           {editingProfile ? <Profile current={role} multiple={screen === "cloud" && list.length > 1}
-            submit={chooseProfile} cancel={() => editProfile(false)} /> : creatingIndividual ? <EventSetup save={save}
+            submit={chooseProfile} cancel={() => editProfile(false)} /> : creatingIndividual ? <EventSetup Dialog={Dialog} save={save}
               back={()=>{D("");window.location.hash="/perfil";}}
               finish={importNow=>{T("Invitados");D(importNow ? "import" : "");}}/> : <div className={role === "planner" ? "plannerShell" : undefined}>
             {role === "planner" && <PlannerSidebar events={list} event={w} overview={overview} filter={portfolioFilter}
@@ -1025,8 +1025,9 @@ function App() {
             {role !== "planner" && <div className="deskbar"><strong>Mi evento</strong></div>}
             {w ? (
               <>
-                <div className="banner" style={w.bannerPhoto ? {"--event-cover": `url("${w.bannerPhoto}")`} : undefined}>
-                  <BannerPhoto key={w.id} notify={notify} savePhoto={photo=>save({...w,bannerPhoto:photo})}/>
+                <div className="banner">
+                  <CoverImage src={coverSource(w)} crop={w.bannerCrop}/>
+                  <BannerPhoto key={w.id} event={w} Dialog={Dialog} notify={notify} savePhoto={(bannerPhoto,bannerCrop)=>save({...w,bannerPhoto,bannerCrop})}/>
                   <div className="eyebrow">
                     <i /> {w.eventType || "Boda"}
                   </div>

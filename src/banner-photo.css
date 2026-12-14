@@ -1,0 +1,7 @@
+.banner {isolation:isolate;overflow:hidden}
+.banner > .eventCoverImage,.coverFrame > .eventCoverImage {position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;pointer-events:none}
+.banner > .eventCoverImage {z-index:-1}
+.coverFrame {position:relative;overflow:hidden;background:#454545;border-radius:12px}
+.coverControls {border:0;padding:0;margin:1rem 0 0;display:grid;gap:.8rem}
+.coverControls label {display:grid;gap:.25rem}
+.coverControls input[type=range] {width:100%;accent-color:#264e40}
