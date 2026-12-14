@@ -21,7 +21,7 @@ begin
       or ((j.kind='receipt' or j.kind like 'count:%') and destination<>j.phone)
       or exists(select 1 from public.optouts where phone in (j.phone,destination)) then continue; end if;
     update public.jobs set failures=failures || jsonb_build_array(jsonb_build_object(
-      'phone',phone,'detail',detail,'attempted_at',attempted_at,'meta_id',meta_id)),
+      'due',due,'phone',phone,'detail',detail,'attempted_at',attempted_at,'meta_id',meta_id)),
       state='queued',due=clock_timestamp(),phone=destination,detail=null,meta_id=null,budget_reserved=false
       where id=j.id;
     update public.jobs set phone=destination where wedding=target and guest=j.guest and state='queued' and phone=j.phone;

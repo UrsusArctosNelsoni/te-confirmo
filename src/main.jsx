@@ -628,7 +628,7 @@ function Messages({ w, save, cloud, notify, editGuests }) {
     }
   }
   return (
-    <><DeliveryReport w={w} cloud={cloud} editGuests={editGuests} refreshKey={refreshKey}/>
+    <><DeliveryReport w={w} cloud={cloud} save={save} refreshKey={refreshKey}/>
     <div className="split">
       <div className="panel">
         <h2>Preparar mensajes</h2>

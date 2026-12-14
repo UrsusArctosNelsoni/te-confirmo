@@ -1,1 +1,17 @@
-.deliveryReport{margin-bottom:1rem}.deliveryTools,.deliveryWarning{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:.75rem 0}.deliveryWarning{background:#fff1d3;color:#59441c;padding:.7rem 1rem;border-radius:.6rem}.deliveryScroll{max-width:100%;overflow:auto}.deliveryReport td small{display:block}.deliveryReport td button,.deliveryReport td input{margin:.25rem}.deliveryReport summary{cursor:pointer}.deliveryReport td{vertical-align:top}.deliveryReport details{max-width:30rem;overflow-wrap:anywhere}
+.deliveryReport{margin-bottom:1rem}
+.deliveryBatch{border-top:1px solid var(--line);padding:1rem 0}
+.deliveryLine,.deliveryCounts{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.deliveryLine{justify-content:space-between}
+.deliveryBatch h3,.deliveryBatch h4,.deliveryBatch p{margin:0}
+.deliveryBatch h3{font-size:1.18rem}
+.deliveryBatch p,.deliveryBatch td small{color:var(--muted)}
+.deliveryCounts>span,.deliveryOk,.deliveryReport .deliveryProblems{padding:.35rem .7rem;border-radius:.45rem;font-size:.9rem}
+.deliveryCounts>span{background:#f1f3ef}
+.deliveryOk{background:#e5f2e7;color:#215735}
+.deliveryReport .deliveryProblems{background:#fff1e4;border:1px solid #d9ab82;color:#743a13}
+.deliveryIssues{margin-top:1rem;padding:.8rem;border:1px solid var(--line);border-radius:.6rem}
+.deliveryScroll{overflow:auto;max-width:100%}
+.deliveryReport td{vertical-align:top}
+.deliveryReport td small{display:block}
+.deliveryReport input[type=tel]{min-width:10rem}
+.deliveryWarning{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;background:#fff1d3;color:#59441c;padding:.7rem 1rem;border-radius:.6rem}

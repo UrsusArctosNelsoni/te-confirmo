@@ -1,17 +1,16 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {db} from "./store.js";
 import {checkPhone,sendablePhone} from "./phone.js";
+import {flowSettings} from "./flow.js";
+import {summarize,dateLabel,issueAdvice} from "./delivery-summary.js";
 import "./delivery-report.css";
 
-const states={queued:"Programado",processing:"En proceso",accepted:"Aceptado por WhatsApp",sent:"Enviado",delivered:"Entregado",read:"Leído",failed:"Fallido",uncertain:"Por verificar",skipped:"Omitido"};
-const kinds={invite:"Invitación",receipt:"Agradecimiento",directions:"Recordatorio",eventDetails:"Detalles del evento",reminder1:"Seguimiento 1",reminder2:"Seguimiento 2",reminder3:"Seguimiento 3"};
-const stage=k=>k.startsWith("count:")?"Pregunta de lugares":kinds[k] || k;
-const when=v=>v?new Date(v).toLocaleString("es-MX"):"—";
 function example() {
-  return Array.from({length:200},(_,i)=>({id:i+1,guest:String(i),name:"Invitado de ejemplo "+(i+1),
+  const stamp="2027-02-23T16:00:00Z";
+  const jobs=Array.from({length:200},(_,i)=>({id:i+1,guest:String(i),name:"Invitado "+(i+1),
     phone:"+52551000"+String(i).padStart(4,"0"),kind:"invite",state:i<10?"failed":"delivered",
-    detail:i<10?"Fallo de entrega simulado. Revisa el número.":"",text:"Hola, te invitamos a celebrar con nosotros. ¿Confirmas tu asistencia?",
-    failures:[],due:new Date().toISOString()}));
+    detail:i<10?"131026 · WhatsApp no pudo entregar el mensaje.":"",due:stamp,attempted_at:stamp}));
+  return [...jobs,...jobs.slice(0,20).map((r,i)=>({...r,id:201+i,kind:"reminder1",state:"queued",due:"2027-03-23T16:00:00Z",attempted_at:null,detail:""}))];
 }
 async function request(event,body) {
   const {data}=await db.auth.getSession();
@@ -22,10 +21,10 @@ async function request(event,body) {
   if(!res.ok)throw Error(result.error || "No se pudo consultar el historial.");
   return result;
 }
-export default function DeliveryReport({w,cloud,editGuests,refreshKey}) {
-  const [live,setLive]=useState([]),[sample,setSample]=useState(null),[filter,setFilter]=useState("all"),[kind,setKind]=useState("all");
-  const [page,setPage]=useState(0),[notice,setNotice]=useState(""),[failure,setFailure]=useState(""),[busy,setBusy]=useState(false);
-  const [confirm,setConfirm]=useState(null), [numbers,setNumbers]=useState({});
+export default function DeliveryReport({w,cloud,save,refreshKey}) {
+  const [live,setLive]=useState([]),[sample,setSample]=useState(null),[expanded,expand]=useState("");
+  const [drafts,setDrafts]=useState({}),[examplePhones,setExamplePhones]=useState({});
+  const [notice,setNotice]=useState(""),[failure,setFailure]=useState(""),[busy,setBusy]=useState(false);
   const seq=useRef(0);
   const refresh=useCallback(async()=>{
     if(!cloud)return;
@@ -33,64 +32,87 @@ export default function DeliveryReport({w,cloud,editGuests,refreshKey}) {
     try{const result=await request({id:w.id});if(token===seq.current){setLive(result.jobs);setFailure("");}}
     catch(e){if(token===seq.current)setFailure(e.message);}
   },[w.id,cloud]);
-  useEffect(()=>{if(sample)return;refresh();const timer=setInterval(refresh,30000);return()=>{seq.current++;clearInterval(timer);};},[refresh,refreshKey,!!sample]);
+  const simulated=sample!==null;
+  useEffect(()=>{if(simulated || !cloud)return;refresh();const timer=setInterval(refresh,15000);
+    return()=>{seq.current++;clearInterval(timer);};},[refresh,refreshKey,simulated,cloud]);
   const guests=new Map(w.guests.map(g=>[g.id,g]));
-  const rows=sample || (cloud?live:(w.demoInvites||[]).map(id=>({id,guest:id,phone:guests.get(id)?.phone,kind:"invite",state:"queued"})));
-  const current=r=>sample?{phone:numbers[r.id]??r.phone}:guests.get(r.guest);
-  const eligible=r=>r.retryAvailable!==false && r.state==="failed" && current(r) && current(r).status!=="Declinado" && sendablePhone(current(r)) && (!(r.kind==="receipt" || r.kind.startsWith("count:")) || current(r).phone===r.phone);
-  const group=rows.filter(r=>kind==="all" || kind===r.kind);
-  const failed=group.filter(r=>r.state==="failed"), delivered=group.filter(r=>["delivered","read"].includes(r.state));
-  const visible=group.filter(r=>filter==="all" || (filter==="received"?["delivered","read"].includes(r.state):r.state===filter));
-  const last=Math.max(0,Math.ceil(visible.length/25)-1), currentPage=Math.min(page,last);
-  async function retry() {
-    if(busy || !confirm)return;
-    setBusy(true);
-    const ids=new Set(confirm.map(r=>r.id));
-    try{
-      let count;
-      if(sample) {
-        setSample(old=>old.map(r=>ids.has(r.id)?{...r,state:"delivered",phone:current(r).phone,detail:"",
-          failures:[...r.failures,{phone:r.phone,detail:r.detail}]}:r));
-        count=ids.size;
-      } else {
-        const result=await request(w,{action:"retry",permission:true,attempts:confirm.map(r=>({id:r.id,guest:r.guest,phone:current(r).phone,due:r.due}))});
-        count=result.count;await refresh();
-      }
-      setNotice((sample?"Reintentos simulados: ":"Reintentos programados: ")+count+" de "+ids.size+".");
-    }catch(e){setNotice(e.message);}finally{setBusy(false);setConfirm(null);}
+  const rows=sample || (cloud?live:(w.demoInvites||[]).map(id=>({id,guest:id,kind:"invite",state:"queued"})));
+  const flow=flowSettings(w,!cloud);
+  const groups=summarize(w,simulated?{rounds:1}:flow,rows);
+  const current=r=>simulated?{id:r.guest,name:r.name,phone:examplePhones[r.guest]??r.phone}:guests.get(r.guest);
+  const typed=r=>drafts[r.id]??current(r)?.phone??r.phone;
+  const changed=r=>typed(r)!==current(r)?.phone;
+  function ready(r,phone=current(r)?.phone) {
+    const g=current(r);
+    return r.retryAvailable!==false && r.state==="failed" && g && g.status!=="Declinado" &&
+      sendablePhone({...g,phone}) && (!(r.kind==="receipt" || r.kind.startsWith("count:")) || phone===r.phone);
   }
-  return <section className="panel deliveryReport">
-    <div className="sectionTop"><h2>Historial de envíos</h2><div className="actions">
-      {cloud && !sample && <button onClick={refresh}>Actualizar</button>}
-      <button onClick={()=>{setSample(sample?null:example());setFilter("all");setPage(0);setKind("all");setConfirm(null);setNotice("");setNumbers({});}}>{sample?"Salir del ejemplo":"Probar con datos de ejemplo"}</button>
-    </div></div>
-    {sample && <p>Simulación de 200 invitaciones. Los reintentos de este ejemplo se simulan en pantalla.</p>}
-    {!sample && !cloud && <p>Actividad simulada del evento.</p>}
-    {failure && !sample && <p role="alert">{failure}</p>}
-    <div className="deliveryTools"><label>Mensaje<select value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}>
-      <option value="all">Todas las etapas</option>{[...new Set(rows.map(r=>r.kind))].map(k=><option key={k} value={k}>{stage(k)}</option>)}</select></label>
-      <label>Estado<select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0);}}><option value="all">Todos ({group.length})</option>
-      <option value="received">Entregados o leídos ({delivered.length})</option>{Object.entries(states).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    </div>
-    {failed.length>0 && <div className="deliveryWarning" role="status"><strong>{failed.length} {failed.length===1?"mensaje fallido":"mensajes fallidos"}</strong>
-      <button onClick={()=>{setFilter("failed");setPage(0);}}>Ver fallidos</button></div>}
-    {filter==="failed" && failed.some(eligible) && <button onClick={()=>setConfirm(failed.filter(eligible).slice(0,1000))}>Reintentar fallidos ({Math.min(1000,failed.filter(eligible).length)})</button>}
-    {confirm && <div className="deliveryWarning"><span>¿Tienes permiso para volver a enviar {confirm.length} mensaje(s) a los teléfonos actuales de estos invitados?</span>
-      <button disabled={busy} onClick={retry}>Confirmar reintento</button><button disabled={busy} onClick={()=>setConfirm(null)}>Cancelar</button></div>}
+  function validated(r) {
+    const g=current(r);
+    if(!g)throw Error("El invitado ya no está en la lista.");
+    const result=checkPhone(typed(r),g.phoneCountry);
+    if(result.error)throw Error(result.error);
+    const others=simulated?sample.filter(x=>x.kind==="invite").map(current):w.guests;
+    if(others.some(x=>x.id!==g.id && x.phone===result.number))throw Error("Este número ya pertenece a otro invitado.");
+    return result.number;
+  }
+  async function act(list,send) {
+    if(busy || !list.length)return;
+    setBusy(true);setNotice("");
+    try {
+      const items=list.map(r=>({r,phone:validated(r)}));
+      if(send && items.some(({r,phone})=>!ready(r,phone)))throw Error("Hay un destino que no admite reintentos.");
+      if(send && !simulated && !window.confirm("¿Confirmas que tienes permiso para reenviar "+items.length+" mensaje(s) a estos destinos?"))return;
+      const edits=new Map(items.filter(({r,phone})=>phone!==current(r).phone).map(({r,phone})=>[r.guest,phone]));
+      let event=w;
+      if(edits.size){
+        if(simulated)setExamplePhones(prev=>({...prev,...Object.fromEntries(edits)}));
+        else {
+          if(!await save({...w,guests:w.guests.map(g=>edits.has(g.id)?{...g,phone:edits.get(g.id)}:g)}))return;
+          event={...w,revision:w.revision+1};
+        }
+      }
+      setDrafts(prev=>{const next={...prev};for(const {r} of items)delete next[r.id];return next;});
+      if(!send){setNotice("Teléfono guardado.");return;}
+      if(simulated){
+        const sent=new Map(items.map(({r,phone})=>[r.id,phone]));
+        setSample(old=>old.map(r=>sent.has(r.id)?{...r,phone:sent.get(r.id),state:"delivered",detail:""}:r));
+        setNotice("Entrega simulada completada.");
+      }else{
+        const result=await request(event,{action:"retry",permission:true,attempts:items.map(({r,phone})=>({id:r.id,guest:r.guest,phone,due:r.due}))});
+        setNotice("Reintentos programados: "+result.count+" de "+items.length+".");await refresh();
+      }
+    }catch(e){setNotice(e.message);}finally{setBusy(false);}
+  }
+  return <section className="panel deliveryReport"><div className="sectionTop"><h2>Resumen de envíos</h2><div className="actions">
+    {cloud && !simulated && <button onClick={refresh}>Actualizar</button>}
+    <button disabled={busy} onClick={()=>{setSample(simulated?null:example());expand("");setDrafts({});setExamplePhones({});setNotice("");}}>{simulated?"Salir del ejemplo":"Ver ejemplo"}</button></div></div>
+    {simulated && <p>Ejemplo · 200 invitaciones. Los reenvíos se simulan en pantalla.</p>}
+    {!simulated && failure && <p role="alert">{failure}</p>}
     {notice && <p role="status">{notice}</p>}
-    {visible.length ? <div className="deliveryScroll"><table><thead><tr>{["Invitado","Mensaje","Teléfono del envío","Estado","Detalle"].map(t=><th key={t}>{t}</th>)}</tr></thead>
-    <tbody>{visible.slice(currentPage*25,currentPage*25+25).map(r=><tr key={r.id}>
-      <td>{r.name || guests.get(r.guest)?.name || "Invitado eliminado"}</td><td>{stage(r.kind)}</td><td>{r.phone}</td><td>{states[r.state] || r.state}</td>
-      <td><details><summary>Ver detalle</summary><p>Programado: {when(r.due)}{r.attempted_at && " · Intento: "+when(r.attempted_at)}</p>
-        {r.text && <p>{r.text}</p>}{r.template && <p>Plantilla de WhatsApp: {r.template}{r.values?.length>0 && " · "+r.values.join(" · ")}</p>}
-        {r.failures?.map((f,i)=><p key={i}>Intento fallido · {f.phone} · {f.detail || "Fallo de entrega"}</p>)}</details>
-        {r.detail && <small>{r.detail}</small>}{r.state==="failed" && <>
-          {sample?<input aria-label={"Corregir teléfono de "+r.name} defaultValue={current(r).phone} onChange={e=>{const phone=checkPhone(e.target.value).number;setNumbers({...numbers,[r.id]:phone});setConfirm(null);}}/>:
-            <button onClick={()=>editGuests(r.guest)}>Corregir en Invitados</button>}
-          <small>{eligible(r)?"Destino del reintento: "+current(r).phone:r.retryAvailable===false?"Reintentos pendientes de activación.":"Revisa el invitado y su teléfono."}</small>
-          <button disabled={!eligible(r)||busy} onClick={()=>setConfirm([r])}>Reintentar</button></>}</td>
-    </tr>)}</tbody></table></div>:<p>{rows.length?"No hay mensajes con estos filtros.":"Aún no hay envíos registrados."}</p>}
-    {last>0 && <div className="deliveryTools"><button disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Anterior</button>
-      <span>{currentPage+1} / {last+1}</span><button disabled={currentPage===last} onClick={()=>setPage(currentPage+1)}>Siguiente</button></div>}
-  </section>;
+    {groups.map(group=>{
+      const corrected=group.issues.filter(r=>ready(r) && current(r).phone!==r.phone && !changed(r)).slice(0,1000);
+      const days=[...group.sentDays].sort();
+      const stamp=days.length?"Enviado el "+dateLabel(days[0])+(days.length>1?" · último envío el "+dateLabel(days.at(-1)):""):
+        group.immediate?"Al programar la campaña":(group.planned?"Fecha prevista · ":"Programado para el ")+dateLabel(group.date);
+      return <article className="deliveryBatch" key={group.key}><div className="deliveryLine"><div><h3>{group.name}</h3><p>{stamp}</p></div>
+        <div className="deliveryCounts">
+          {group.planned?<span>Por programar</span>:<>
+            {group.success>0 && <strong className="deliveryOk">{group.success} con éxito</strong>}
+            {group.pending>0 && <span>{group.pending} pendientes de envío</span>}
+            {group.inTransit>0 && <span>{group.inTransit} en espera de entrega</span>}
+            {group.issues.length>0 && <button className="deliveryProblems" aria-expanded={expanded===group.key} onClick={()=>expand(expanded===group.key?"":group.key)}>{group.issues.length} con problemas</button>}
+          </>}
+        </div></div>
+        {expanded===group.key && group.issues.length>0 && <div className="deliveryIssues"><div className="sectionTop"><h4>Problemas de entrega</h4>
+          <button disabled={busy || !corrected.length} onClick={()=>act(corrected,true)}>Reenviar corregidos ({corrected.length})</button></div>
+          <div className="deliveryScroll"><table><thead><tr><th>Invitado</th><th>Motivo y acción</th><th>Teléfono</th><th>Reenvío</th></tr></thead>
+          <tbody>{group.issues.map(r=><tr key={r.id}><td>{current(r)?.name || "Invitado eliminado"}</td>
+            <td>{r.detail || ({uncertain:"Entrega sin verificar",skipped:"Envío omitido",failed:"Fallo de entrega"}[r.state] || r.state)}<small>{issueAdvice(r)}</small></td>
+            <td>{r.state==="failed" && current(r)?<><input type="tel" aria-label={"Teléfono de "+current(r).name} value={typed(r)} onChange={e=>setDrafts({...drafts,[r.id]:e.target.value})}/>
+              {changed(r) && <button disabled={busy} onClick={()=>act([r],false)}>Guardar</button>}</>:r.phone}</td>
+            <td>{r.state==="failed" && current(r) && (r.retryAvailable===false?<small>Reenvíos pendientes de activación.</small>:
+              <button disabled={busy} onClick={()=>act([r],true)}>{changed(r)?"Guardar y reenviar":"Reenviar"}</button>)}</td></tr>)}</tbody></table></div></div>}
+      </article>;
+    })}</section>;
 }
