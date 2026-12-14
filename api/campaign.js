@@ -30,13 +30,42 @@ export default async function handler(req, res) {
         .maybeSingle(),
     );
     if (!record) return res.status(404).end();
+    if (req.method === "GET" && req.query.view === "deliveries") {
+      res.setHeader("Cache-Control","private, no-store");
+      const jobs=[];
+      for (let offset=0; ; offset+=500) {
+        const page=checked(await db.from("jobs").select("id,guest,phone,kind,due,state,detail,attempted_at,failures,outbound")
+          .eq("wedding",id).order("id").range(offset,offset+499));
+        for (const {outbound,...job} of page) {
+          jobs.push({...job, text:outbound?.text?.body, template:outbound?.template?.name,
+            values:outbound?.template?.components?.find(c=>c.type==="body")?.parameters?.map(p=>p.text)});
+        }
+        if (page.length<500) break;
+      }
+      return res.json({jobs});
+    }
+    if (req.method==="POST" && req.body.action==="retry") {
+      if (record.revision!==revision) return res.status(409).json({error:"Actualiza el evento antes de reintentar."});
+      const selected=req.body.attempts;
+      if (!Array.isArray(selected) || !selected.length || selected.length>1000) return res.status(400).json({error:"Selecciona entre 1 y 1000 mensajes fallidos."});
+      const attempts=[];
+      for (const item of selected) {
+        const guest=record.data.guests.find(g=>g.id===item.guest);
+        if (!guest || !sendablePhone(guest) || guest.phone!==item.phone || !Number.isSafeInteger(item.id) || !Number.isFinite(Date.parse(item.due))) continue;
+        attempts.push({id:item.id,due:item.due,phone:guest.phone,guest:guest.id});
+      }
+      const count=checked(await db.rpc("retry_failed_delivery",{target:id,owner_id:user.id,expected_revision:revision,attempts}));
+      return res.json({count});
+    }
     const order = await purchase(db, id);
+    let failedCount=0;
     const states = {};
     const used = new Set();
     for (let offset = 0; ; offset += 500) {
       const rows = checked(await db.from("jobs").select("guest,phone,kind,state").eq("wedding", id)
         .order("id").range(offset, offset + 499));
       for (const job of rows) {
+        if(job.state==="failed") failedCount++;
         used.add(job.phone);
         if (job.kind === "invite") states[job.guest] = job.state;
       }
@@ -44,7 +73,7 @@ export default async function handler(req, res) {
     }
     if (req.method === "GET") {
       res.setHeader("Cache-Control", "private, no-store");
-      return res.json({ states, remaining: Math.max(0, (order?.paid ? order.capacity : 0) - used.size), reservedPhones: [...used] });
+      return res.json({ states, failedCount, remaining: Math.max(0, (order?.paid ? order.capacity : 0) - used.size), reservedPhones: [...used] });
     }
     if (record.revision !== revision)
       return res

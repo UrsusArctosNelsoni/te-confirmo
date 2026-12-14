@@ -1,3 +1,4 @@
+import DeliveryReport from "./DeliveryReport.jsx";
 import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
 import React, { useEffect, useState } from "react";
@@ -553,7 +554,8 @@ function GuestForm({ g, save, close }) {
     </Dialog>
   );
 }
-function Messages({ w, save, cloud, notify }) {
+function Messages({ w, save, cloud, notify, editGuests }) {
+  const [refreshKey, refreshReport] = useState(0);
   const [person, P] = useState(w.guests.find((g) => g.status === "Pendiente")?.id || w.guests[0]?.id || ""),
     [stage, setStage] = useState("invite"),
     [design, D] = useState(w.design),
@@ -617,6 +619,7 @@ function Messages({ w, save, cloud, notify }) {
       });
       const v = await res.json();
       if (!res.ok) throw Error(v.error);
+      refreshReport(n=>n+1);
       notify("Programados: " + v.count + " mensajes.");
     } catch (e) {
       notify(e.message);
@@ -625,6 +628,7 @@ function Messages({ w, save, cloud, notify }) {
     }
   }
   return (
+    <><DeliveryReport w={w} cloud={cloud} editGuests={editGuests} refreshKey={refreshKey}/>
     <div className="split">
       <div className="panel">
         <h2>Preparar mensajes</h2>
@@ -727,7 +731,7 @@ function Messages({ w, save, cloud, notify }) {
           <small>{stages[stage].audience}</small></ChatPreviewFrame> : <p>Importa un contacto para ver el mensaje.</p>}
 
       </div>
-    </div>
+    </div></>
   );
 }
 const HomePage = legacyPage ? Landing : MarketingV2;
@@ -742,6 +746,7 @@ function App() {
     [list, L] = useState([]),
     [id, I] = useState(""),
     [tab, T] = useState("Invitados"),
+    [phoneGuest,setPhoneGuest] = useState(null),
     [dialog, D] = useState(""),
     [guest, G] = useState(null),
     [search, Q] = useState(""),
@@ -1052,6 +1057,7 @@ function App() {
                   />
                 ) : tab === "Mensajes" ? (
                   <Messages
+                    editGuests={id=>{setPhoneGuest(id);T("Invitados");}}
                     key={w.id}
                     w={w}
                     save={save}
@@ -1107,7 +1113,7 @@ function App() {
                       </div>
                     </div>
                     <GuestTable key={w.id} w={w} save={save} cloud={screen === "cloud"} notify={notify}
-                      reload={reload} packages={() => T("Mensajes")} edit={g => { G(g); D("guest"); }} />
+                      phoneGuest={phoneGuest} clearPhoneGuest={()=>setPhoneGuest(null)} reload={reload} packages={() => T("Mensajes")} edit={g => { G(g); D("guest"); }} />
 
                   </div>
                 )}
