@@ -20,6 +20,7 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
   const table=item.kind==="table",equal=table && ["round","cocktail","square"].includes(item.shape);
   const title=table?"Mesa "+item.number:item.kind;
   const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || "#404040");
+  const [lineStyle,setLineStyle]=useState(item.lineStyle ?? "solid");
   const [lineWeight,setLineWeight]=useState(item.lineWeight ?? 1.6);
   const [angleDraft,setAngleDraft]=useState(null);
   const angle=angleDraft ?? item.angle ?? 0;
@@ -42,17 +43,17 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
   const seats=seated.reduce((count,g)=>count+partySize(g),0);
   const revised=useMemo(()=>{
     if(dims.some(v=>!Number.isFinite(Number(v)) || Number(v)<.1 || Number(v)>100) || angle==="" || !Number.isInteger(Number(angle)))return null;
-      const revised={...item,name:name.trim(),color,lineWeight,angle:normalizeAngle(Number(angle)),dimensions:dims.map(Number)};
+      const revised={...item,name:name.trim(),color,lineStyle,lineWeight,angle:normalizeAngle(Number(angle)),dimensions:dims.map(Number)};
       const [ow,oh]=footprint(item),[nw,nh]=footprint(revised);
       revised.x=item.x+(ow-nw)/2;revised.y=item.y+(oh-nh)/2;
     return revised;
-  },[item,name,color,lineWeight,angle,dims]);
+  },[item,name,color,lineStyle,lineWeight,angle,dims]);
   useLayoutEffect(()=>{
     if(revised)onPreview({item:revised,seats});
   },[revised,seats,onPreview]);
   useLayoutEffect(()=>()=>onPreview(null),[onPreview]);
   function dimension(index,value){setDims(previous=>equal?[value,value]:previous.map((n,i)=>i===index?value:n));}
-  const signature=JSON.stringify([name.trim(),color,lineWeight,Number(angle),dims.map(Number),removed]);
+  const signature=JSON.stringify([name.trim(),color,lineStyle,lineWeight,Number(angle),dims.map(Number),removed]);
   const persisted=useRef(signature),writing=useRef(false),closing=useRef(false);
   const [revision,bump]=useState(0);
   const latest=useRef(null);
@@ -110,6 +111,10 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
           return <button key={hex} type="button" aria-label={label} title={label} aria-pressed={color===hex}
             style={{backgroundColor:hex,color:tone===4 || (tone===3 && [ "Gris","Rojo","Azul","Morado" ].includes(name)) ? "white" : "#17281e"}} onClick={()=>setColor(hex)}>{color===hex?"✓":""}</button>;
         }))}
+      </div></fieldset>
+      <fieldset className="floorWeights"><legend>Estilo del contorno</legend><div>
+        {[["solid","Continua"],["dotted","Punteada"],["dashed","Guiones"]].map(([style,label])=><button key={style} type="button"
+          aria-pressed={lineStyle===style} onClick={()=>setLineStyle(style)}><span aria-hidden="true" style={{background:"none",borderTop:"2px "+style+" currentColor"}}/>{label}</button>)}
       </div></fieldset>
       <fieldset className="floorWeights"><legend>Grosor del contorno</legend><div>
         {[[.8,"Fino"],[1.6,"Medio"],[3.2,"Grueso"]].map(([weight,label])=><button key={weight} type="button"
