@@ -19,9 +19,9 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
   const dialog=useRef(null);
   const table=item.kind==="table",equal=table && ["round","cocktail","square"].includes(item.shape);
   const title=table?"Mesa "+item.number:item.kind;
-  const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || "#404040");
+  const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || "#000000");
   const [lineStyle,setLineStyle]=useState(item.lineStyle ?? "solid");
-  const [lineWeight,setLineWeight]=useState(item.lineWeight ?? 1.6);
+  const [lineWeight,setLineWeight]=useState(item.lineWeight ?? .8);
   const [angleDraft,setAngleDraft]=useState(null);
   const angle=angleDraft ?? item.angle ?? 0;
   const [dims,setDims]=useState(()=>size(item).map(n=>Number((n/unit).toFixed(4))));
