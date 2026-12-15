@@ -48,6 +48,7 @@ export default function SeatingPlan({w,save,onBack}){
   const [config,setConfig]=useState(null),[cap,setCap]=useState(""),[picked,pick]=useState(""),[selected,select]=useState("");
   const [search,find]=useState(""),[filter,setFilter]=useState("Todos"),[notice,tell]=useState(""),[busy,setBusy]=useState(false);
   const [camera,view]=useState({zoom:1,x:0,y:0}),[ghost,preview]=useState(null);
+  const clipboard=useRef(null);
   const svg=useRef(null), world=useRef(null),gesture=useRef(null),lock=useRef(false);
   const [W,H]=[room.width*unit,room.depth*unit], item=items.find(i=>i.id===selected);
   async function persist(next,msg){
@@ -89,6 +90,39 @@ export default function SeatingPlan({w,save,onBack}){
     const error=placementError({...obj,x,y},room);if(error){tell(error);return;}
     select(obj.id);pick("");persist({...w,floorPlan:[...items,{...obj,x,y}]},"Elemento agregado.");
   }
+  async function clipboardShortcut(e){
+    if(!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented ||
+      e.target.closest("input,textarea,select,[contenteditable=true],[role=listbox],.tcMenu") ||
+      window.getSelection()?.toString()) return;
+    const key=e.key.toLowerCase();
+    if(key==="c" && item){
+      e.preventDefault();
+      clipboard.current=structuredClone(item);
+      tell(item.kind==="table"?"Mesa copiada.":"Elemento copiado.");
+      return;
+    }
+    if(key!=="v" || !clipboard.current) return;
+    e.preventDefault();
+    if(lock.current || e.repeat) return;
+    const source=clipboard.current;
+    const copy={...source,id:crypto.randomUUID()};
+    if(copy.kind==="table") copy.number=1+Math.max(0,...all.map(t=>t.number));
+    const [width,height]=footprint(copy);
+    const clear=(x,y)=>fits(copy,room,x,y) && hasSpaceForNewItem({...copy,x,y},items) &&
+      !items.some(i=>i.x===x && i.y===y);
+    let spot=[[source.x+width+24,source.y],[source.x,source.y+height+24],
+      [source.x-width-24,source.y],[source.x,source.y-height-24]].find(([x,y])=>clear(x,y));
+    for(let y=8;!spot && y<=H-height;y+=24){
+      for(let x=8;x<=W-width;x+=24){
+        if(clear(x,y)){spot=[x,y];break;}
+      }
+    }
+    if(!spot){tell("No se encontró espacio para la copia.");return;}
+    [copy.x,copy.y]=spot;
+    if(await persist({...w,floorPlan:[...items,copy]},copy.kind==="table"?"Mesa duplicada.":"Elemento duplicado.")){
+      select(copy.id);pick("");setResize(null);
+    }
+  }
   function assign(id,tableId){try{persist(assignParty(w,id,tableId),"Asignación guardada.");pick("");}catch(e){tell(e.message);}}
   function move(i,x,y){x=Math.round(x);y=Math.round(y);const error=placementError({...i,x,y},room);if(error){tell(error+" Se conservó la posición anterior.");return;}persist({...w,floorPlan:[...items.filter(o=>o.id!==i.id),{...i,x,y}]},"Posición guardada.");}
   function outsideVenue(p){
@@ -125,7 +159,7 @@ export default function SeatingPlan({w,save,onBack}){
   function down(e,i,corner){
     if(busy||e.button!==0)return;
     e.stopPropagation();svg.current.setPointerCapture(e.pointerId);
-    if(i){const p=point(e.clientX,e.clientY);setResize(null);gesture.current={i,p,corner,sx:e.clientX,sy:e.clientY};select(i.id);}
+    if(i){e.currentTarget.closest(".floorItem")?.focus({preventScroll:true});const p=point(e.clientX,e.clientY);setResize(null);gesture.current={i,p,corner,sx:e.clientX,sy:e.clientY};select(i.id);}
     else gesture.current={pan:true,p:point(e.clientX,e.clientY,svg.current),camera};
   }
   function motion(e){
@@ -168,7 +202,7 @@ export default function SeatingPlan({w,save,onBack}){
     return <button key={key} draggable onDragStart={e=>startDrag(e,{prototype:key})} disabled={busy} onClick={()=>add(key)}>
       <svg viewBox={`-10 -10 ${x+20} ${y+20}`} aria-hidden="true"><SymbolShape item={proto} mini/></svg><span>{label}{capacity && <small>{cap||capacity} lugares</small>}</span><GripVertical size={12}/></button>;
   }
-  return <section className="floorStudio"><header><button onClick={onBack}>← Volver al evento</button><div><h2>Plano de mesas</h2><small>{room.width} × {room.depth} m · Salón {(roomShapes[room.shape] || roomShapes.rectangle).replace(/^./,c=>c.toLowerCase())}</small></div>
+  return <section className="floorStudio" onKeyDown={clipboardShortcut}><header><button onClick={onBack}>← Volver al evento</button><div><h2>Plano de mesas</h2><small>{room.width} × {room.depth} m · Salón {(roomShapes[room.shape] || roomShapes.rectangle).replace(/^./,c=>c.toLowerCase())}</small></div>
     <div className="floorZoom"><button aria-label="Reducir zoom" onClick={()=>zoom(1/1.25)}><Minus size={16}/></button><output>{Math.round(camera.zoom*100)}%</output><button aria-label="Aumentar zoom" onClick={()=>zoom(1.25)}><Plus size={16}/></button><button aria-label="Encajar plano" onClick={()=>view({zoom:1,x:0,y:0})}><Maximize size={16}/></button></div>
     {w.couple && <strong className="floorEventName" title={w.couple}>{w.couple}</strong>}
     </header>
