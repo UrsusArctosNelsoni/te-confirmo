@@ -157,18 +157,48 @@ export default function SeatingPlan({w,save,onBack}){
     return {...changed,x:d.i.x+(oldW-newW)/2+cx,y:d.i.y+(oldH-newH)/2+cy};
   }
   function down(e,i,corner){
-    if(busy||e.button!==0)return;
+    if(busy||gesture.current||e.button!==0)return;
     e.stopPropagation();svg.current.setPointerCapture(e.pointerId);
     if(i){e.currentTarget.closest(".floorItem")?.focus({preventScroll:true});const p=point(e.clientX,e.clientY);setResize(null);gesture.current={i,p,corner,sx:e.clientX,sy:e.clientY};select(i.id);}
     else gesture.current={pan:true,p:point(e.clientX,e.clientY,svg.current),camera};
   }
+  function startRotation(e,i){
+    e.stopPropagation();
+    if(busy || gesture.current || e.button!==0 || !e.isPrimary)return;
+    const [width,height]=footprint(i);
+    const cx=i.x+width/2,cy=i.y+height/2;
+    const p=point(e.clientX,e.clientY);
+    gesture.current={rotate:true,i,cx,cy,id:e.pointerId,start:Math.atan2(p.y-cy,p.x-cx)};
+    svg.current.setPointerCapture(e.pointerId);
+    setResize(null);
+  }
+  function rotationAt(d,p){
+    const delta=Math.atan2(p.y-d.cy,p.x-d.cx)-d.start;
+    const angle=(Math.round((d.i.angle||0)+delta*180/Math.PI)+720)%360;
+    const changed={...d.i,angle};
+    const [width,height]=footprint(changed);
+    return {...changed,x:d.cx-width/2,y:d.cy-height/2};
+  }
   function motion(e){
     const d=gesture.current;if(!d)return;
+    if(d.rotate){
+      if(d.id!==e.pointerId)return;
+      const changed=rotationAt(d,point(e.clientX,e.clientY));
+      preview({...changed,blocked:!fits(changed,room)});return;
+    }
     if(d.pan){const p=point(e.clientX,e.clientY,svg.current);view({...d.camera,x:d.camera.x+p.x-d.p.x,y:d.camera.y+p.y-d.p.y});}
     else if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>3 || d.moved){d.moved=true;const p=point(e.clientX,e.clientY);const candidate=d.corner?resized(d,p):{...d.i,x:d.i.x+p.x-d.p.x,y:d.i.y+p.y-d.p.y};preview({...candidate,outside:!d.corner && outsideVenue(p),blocked:!!placementError(candidate,room)});}
   }
   function up(e){
-    const d=gesture.current;gesture.current=null;preview(null);
+    const d=gesture.current;
+    if(d?.rotate && d.id!==e.pointerId)return;
+    gesture.current=null;preview(null);
+    if(d?.rotate){
+      const changed=rotationAt(d,point(e.clientX,e.clientY));
+      if(changed.angle===(d.i.angle||0))return;
+      if(!fits(changed,room)){tell("El elemento debe quedar dentro del salón.");return;}
+      persist({...w,floorPlan:items.map(i=>i.id===changed.id?changed:i)},"Orientación guardada.");return;
+    }
     if(!d?.i)return;
     if(d.moved){const p=point(e.clientX,e.clientY);if(d.corner){const changed=resized(d,p);saveSize(typeKey(d.i),changed.dimensions,changed);}else if(outsideVenue(p))removeItem(d.i);else move(d.i,d.i.x+p.x-d.p.x,d.i.y+p.y-d.p.y);}
     else if(picked && d.i.kind==="table")assign(picked,d.i.id);
@@ -218,15 +248,20 @@ export default function SeatingPlan({w,save,onBack}){
         const [width,height]=size(pos),[boxW,boxH]=footprint(pos);
         return <g key={i.id} role="button" tabIndex="0" aria-label={i.kind==="table"?"Mesa "+i.number:i.kind} data-table={i.kind==="table"?i.id:undefined} className={"floorItem"+(selected===i.id?" chosen":"")+(ghost?.id===i.id && ghost.blocked?" blocked":"")}
         transform={`translate(${pos.x+boxW/2} ${pos.y+boxH/2}) rotate(${pos.angle||0}) translate(${-width/2} ${-height/2})`} onPointerDown={e=>down(e,i)} onKeyDown={e=>{if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={size(i)[0]} height={size(i)[1]} fill="transparent"/><SymbolShape item={i} used={occupied(w,i.id)}/>
+        {selected===i.id && <g transform={`translate(${width/2} 0)`} style={{cursor:"grab"}} onPointerDown={e=>startRotation(e,i)}>
+          <title>Arrastra para girar</title><line y1="0" y2="-18" stroke="#326a50" pointerEvents="none"/>
+          <circle cy="-19" r="10" fill="transparent"/><circle cy="-19" r="5" stroke="#326a50" strokeWidth="1.6" fill="white"/>
+        </g>}
         {selected===i.id && i.kind==="table" && [[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sy])=>{
           const [width,height]=size(i);
           return <g key={sx+","+sy} className="floorHandle" style={{cursor:sx===sy?"nwse-resize":"nesw-resize"}} transform={`translate(${sx<0?0:width} ${sy<0?0:height})`} onPointerDown={e=>down(e,i,[sx,sy])}><rect x="-6" y="-6" width="12" height="12" fill="transparent"/><rect x="-2.8" y="-2.8" width="5.6" height="5.6" rx=".8" fill="white" stroke="#326a50"/></g>;
         })}</g>;})}</g></svg>
-      <div className="floorCaption">{ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":"Arrastra fuera del salón para retirar un elemento."}</div></div>
+      <div className="floorCaption">{gesture.current?.rotate && ghost ? `Giro: ${ghost.angle}°` : ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":"Arrastra fuera del salón para retirar un elemento."}</div></div>
     <aside className="floorGuests"><div className="floorSwitch"><button aria-pressed={!settings} onClick={()=>setSettings(false)}>Invitados</button><button aria-pressed={settings} onClick={()=>setSettings(true)}>Ajustes</button></div>{settings?<div className="floorInspector"><h3>Plano del salón</h3><div><button onClick={()=>{tell("");setConfig(config?null:{...room});}}>Medidas del salón</button><button disabled={busy||all.length<2} onClick={()=>{try{persist({...w,floorPlan:align(items,room)},"Mesas alineadas por filas.");}catch(e){tell(e.message);}}}>Autoalinear</button><button disabled={busy||all.length<2} onClick={()=>persist(renumber(w),"Mesas renumeradas.")}>Renumerar</button><button disabled={busy||!items.length} onClick={resetLayout}>Restablecer plano</button></div>    {config && <form className="floorConfig" onSubmit={changeRoom}><label>Contorno<Choice renderLabel={outlineLabel} value={config.shape} onChange={e=>setConfig({...config,shape:e.target.value})}>{Object.entries(roomShapes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</Choice></label>
       {Object.entries({width:config.shape==="circle"?"Diámetro (m)":config.shape==="square"?"Lado (m)":"Ancho (m)",...(!equalSides(config.shape) && {depth:"Fondo (m)"}),...(config.shape==="L" && {cutWidth:"Ancho del recorte (m)",cutDepth:"Fondo del recorte (m)"})}).map(([key,label])=><label key={key}>{label}<input type="number" required min=".1" max="500" step=".1" value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})}/></label>)}<button disabled={busy}>Aplicar medidas</button>{notice && <small>{notice}</small>}</form>}
 <h3>Selección</h3>{item?<><strong>{item.kind==="table"?"Mesa "+item.number:item.kind}</strong>{item.kind==="table" && <label>Orientación de la mesa
       <Choice disabled={busy} value={item.angle||0} onChange={e=>rotateTable(item,Number(e.target.value))}>
+        {item.angle%15>0 && <option value={item.angle}>{item.angle}°</option>}
         {Array.from({length:24},(_,i)=><option key={i} value={i*15}>{i*15}°</option>)}
       </Choice></label>}{item.kind==="table" && <button onClick={()=>setResize({key:typeKey(item),name:tableTypes.find(t=>t[0]===item.shape)?.[1]||"Mesa",capacity:item.capacity,equal:["round","square","cocktail"].includes(item.shape),round:item.shape!=="square",dims:size(item).map(n=>Number((n/unit).toFixed(2)))})}>Medidas de este tipo</button>}<button disabled={busy} onClick={()=>removeItem(item)}>Retirar</button></>:<small>Selecciona una mesa o un elemento del plano.</small>}    {resize && <form key={resize.key} className="floorConfig" onSubmit={applySize}><strong>{resize.name} · {resize.capacity} lugares</strong>
       {(resize.equal?[resize.round?"Diámetro (m)":"Lado (m)"]:["Largo (m)","Fondo (m)"]).map((label,index)=><label key={label}>{label}<input type="number" required min=".1" max="100" step=".01" name={index===0?"width":"depth"} defaultValue={resize.dims[index]}/></label>)}
