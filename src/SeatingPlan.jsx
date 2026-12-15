@@ -243,7 +243,7 @@ export default function SeatingPlan({w,save,onBack}){
       <svg viewBox={`-10 -10 ${x+20} ${y+20}`} aria-hidden="true"><SymbolShape item={proto} mini/></svg><span>{label}{capacity && <small>{cap||capacity} lugares</small>}</span><GripVertical size={12}/></button>;
   }
   return <section className="floorStudio" onKeyDown={editor ? undefined : clipboardShortcut}>
-    {editor && item && editor.id===item.id && <FloorItemEditor item={item} event={w} room={room} anchor={editor}
+    {editor && item && editor.id===item.id && <FloorItemEditor key={item.id} item={item} event={w} room={room} anchor={editor}
       save={next=>persist(next,"Cambios guardados.")} close={()=>setEditor(null)}/>}
     <header><button onClick={onBack}>← Volver al evento</button><div><h2>Plano de mesas</h2><small>{room.width} × {room.depth} m · Salón {(roomShapes[room.shape] || roomShapes.rectangle).replace(/^./,c=>c.toLowerCase())}</small></div>
     <div className="floorZoom"><button aria-label="Reducir zoom" onClick={()=>zoom(1/1.25)}><Minus size={16}/></button><output>{Math.round(camera.zoom*100)}%</output><button aria-label="Aumentar zoom" onClick={()=>zoom(1.25)}><Plus size={16}/></button><button aria-label="Encajar plano" onClick={()=>view({zoom:1,x:0,y:0})}><Maximize size={16}/></button></div>
