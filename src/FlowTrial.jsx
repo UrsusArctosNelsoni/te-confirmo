@@ -1,11 +1,8 @@
-import GuestChoiceDemo from "./GuestChoiceDemo.jsx";
-import EventDetailContent from "./EventDetailContent.jsx";
+import FlowMessage from "./FlowMessage.jsx";
 import React, { useState } from "react";
 import ChatPreviewFrame, {ReplyComposer} from "./ChatPreviewFrame.jsx";
 import {previewDay,dayLabel} from "./preview-calendar.js";
-import AttachmentPreview from "./AttachmentPreview.jsx";
-import { invite, mediaFor, invitationEnding } from "./model.js";
-import { previewBody, stages } from "./journey.js";
+import { stages } from "./journey.js";
 import { scenario, slotStage, slotIndex } from "./flow.js";
 
 export default function FlowTrial({ w, guest, demo }) {
@@ -25,19 +22,12 @@ export default function FlowTrial({ w, guest, demo }) {
   const yes=v=>/^(sí|si|confirmo|sí, confirmo)$/i.test(v);
   const no=v=>/^(no|no podré ir)$/i.test(v);
   const input=answer==="Sí" && askCount && !confirmed ? <ReplyComposer key="count" numeric max={guest.seats} label={"Lugares (1–"+guest.seats+")"} onSend={v=>setConfirmed(Number(v))}/> : !answer && round>0 ? <ReplyComposer key="rsvp" label="Sí o no" accept={v=>yes(v)||no(v)} onSend={v=>respond(yes(v))}/> : null;
-  const days={...w,rounds:Math.max(0,waiting.length-1, w.rounds ?? 2)};
-  let previousDay=null;
   function message(id) {
-    const planned=previewDay(days,id);
-    const date=id==="thanks"?previousDay:Math.max(previousDay ?? planned,planned);
-    const separator=date!==previousDay;previousDay=date;
     const stage = slotStage(id);
     const index = slotIndex(w,id);
-    const body = id==="invite" ? null : previewBody(w,{...guest,confirmed},stage,index);
-    if (id==="thanks") return <GuestChoiceDemo key={id} w={w} index={index} count={confirmed} body={body}/>;
-    return <React.Fragment key={id}>{separator && <div className="tcPreviewDay">{dayLabel(date)}</div>}<div className="bubble">{id === "invite" ? <>
-      <AttachmentPreview media={mediaFor(w)}/><p>{invite(w,guest)}</p>{invitationEnding(w,guest) && <strong>{invitationEnding(w,guest)}</strong>}
-    </> : <EventDetailContent event={w} stage={stage} index={index}>{body}</EventDetailContent>}{id==="invite" && !answer && <div className="replyKeys"><button onClick={()=>respond(true)}>Sí, confirmo</button><button onClick={()=>respond(false)}>No podré ir</button></div>}</div></React.Fragment>;
+    const content=<FlowMessage event={w} guest={{...guest,confirmed}} stage={stage} index={index} interactive/>;
+    if(id==="thanks")return <React.Fragment key={id}>{content}</React.Fragment>;
+    return <React.Fragment key={id}><div className="tcPreviewDay">{dayLabel(previewDay(w,id))}</div><div className="bubble">{content}{id==="invite" && !answer && <div className="replyKeys"><button onClick={()=>respond(true)}>Sí, confirmo</button><button onClick={()=>respond(false)}>No podré ir</button></div>}</div></React.Fragment>;
   }
   function reset() { setRound(0); setAnswer(""); setConfirmed(0); setAdvanced(0); }
   return <>
@@ -49,7 +39,7 @@ export default function FlowTrial({ w, guest, demo }) {
         {tail.includes("thanks") && message("thanks")}{scheduled.slice(0,advanced).map(message)}</>}
     </ChatPreviewFrame>
     <div className="fbTrialControls" aria-live="polite">
-      {!answer && nextFollowup && <button onClick={()=>setRound(Number(nextFollowup.slice(8)))}>Simular sin respuesta · Seguimiento {nextFollowup.slice(8)}</button>}
+      {!answer && nextFollowup && <button onClick={()=>setRound(Number(nextFollowup.slice(8)))}>Simular sin respuesta · Seguimiento {nextFollowup.slice(8)} · {dayLabel(previewDay(w,nextFollowup))}</button>}
       {confirmed>0 && nextScheduled && <button onClick={()=>setAdvanced(advanced+1)}>Avanzar a {stages[nextScheduled].label.toLowerCase()}</button>}
       {answer==="No" && <p>Asistencia declinada. Fin del flujo.</p>}
       {answer==="Sí" && !askCount && !confirmed && <p>Se alcanzó el límite de mensajes antes de preguntar cuántos lugares asistirán.</p>}

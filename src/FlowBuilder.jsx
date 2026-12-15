@@ -2,23 +2,21 @@ import DateField from "./DateField.jsx";
 import {calendarError, calendarSlots, presets, sendDate, sendRule, slotNames} from "./send-calendar.js";
 import {mexicoDate} from "./portfolio.js";
 import "./send-calendar.css";
-import EventDetailContent from "./EventDetailContent.jsx";
+import FlowMessage from "./FlowMessage.jsx";
 import {dayLabel,previewDay} from "./preview-calendar.js";
 import FlowTrial from "./FlowTrial.jsx";
 import Choice from "./Choice.jsx";
 import React,{useId,useState} from "react";
 import {ArrowDown,CheckCheck,ChevronDown,SlidersHorizontal,GitBranch,GripVertical,Trash2} from "lucide-react";
-import {templates,invite,invitationEnding,mediaFor} from "./model.js";
-import {stages,previewBody,favorites,selectTemplate} from "./journey.js";
+import {templates} from "./model.js";
+import {stages,favorites,selectTemplate} from "./journey.js";
 import {flowSettings,slotStage,slotIndex} from "./flow.js";
-import AttachmentPreview from "./AttachmentPreview.jsx";
+
 import "./flow-builder.css";
 
 function Bubble({w,g,stage,index,slot}) {
-  const event={...w,design:index};
   return <div className="fbChat"><div className="tcPreviewDay">{dayLabel(previewDay(w,slot))}</div><div className="fbBubble">
-    {stage==="invite" ? <><AttachmentPreview media={mediaFor(event)}/><p>{invite(event,g)}</p>{invitationEnding(event,g) && <b>{invitationEnding(event,g)}</b>}</> :
-      <EventDetailContent event={w} stage={stage} index={index}>{previewBody(w,{...g,confirmed:g.seats},stage,index) || "Personaliza este mensaje en Plantillas."}</EventDetailContent>}
+    <FlowMessage event={w} guest={{...g,confirmed:g.seats}} stage={stage} index={index}/>
     <small>10:24 <CheckCheck size={13}/></small>
     {stage==="invite" && <div className="fbReplies">Sí, confirmo　 ·　 No podré ir</div>}
   </div></div>;
@@ -146,7 +144,7 @@ export default function FlowBuilder({w,save,demo,Dialog}) {
     </details>
     <label>Vista previa para<Choice value={g.id||""} onChange={e=>guest(e.target.value)}>{!w.guests.length && <option value="">Ana Torres · Ejemplo</option>}{w.guests.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Choice></label>
     <div className="fbWorkspace"><div className="fbCanvas">{card("invite")}<div className="fbFork"><GitBranch size={16}/> Respuesta del invitado</div>
-      <div className="fbBranches"><section><h3>Sin respuesta</h3>{f.rounds>0 && <small>Según el calendario de envíos.</small>}{Array.from({length:demo?Math.max(2,f.rounds):f.rounds},(_,i)=><React.Fragment key={i}><ArrowDown size={18}/>{card("followup"+(i+1))}</React.Fragment>)}
+      <div className="fbBranches"><section><h3>Sin respuesta</h3>{f.rounds>0 && <small>Según el calendario de envíos.</small>}{Array.from({length:demo?Math.max(2,f.rounds):f.rounds},(_,i)=><React.Fragment key={i}><ArrowDown size={18}/>{i<f.rounds && <small>{sendDate(draft,"followup"+(i+1))} · sin respuesta</small>}{card("followup"+(i+1))}</React.Fragment>)}
         <small>{f.rounds?"Si confirma en un seguimiento, continúa por la ruta de confirmación.":"Sin seguimientos programados."}</small></section>
       <section><h3>Confirma</h3>{g.seats>1 && <div className="fbService"><small>Si responde «Sí» sin indicar cuántos asisten</small><div className="fbBubble">¿Cuántos lugares confirmas? Responde del 1 al {g.seats}.</div></div>}
         {slots.includes("thanks") && card("thanks")}{slots.includes("reminder") && <><small>{sendDate(draft,"reminder")} · solo confirmados</small>{card("reminder")}</>}
