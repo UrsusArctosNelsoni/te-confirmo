@@ -20,6 +20,7 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
   const table=item.kind==="table",equal=table && ["round","cocktail","square"].includes(item.shape);
   const title=table?"Mesa "+item.number:item.kind;
   const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || "#404040");
+  const [lineWeight,setLineWeight]=useState(item.lineWeight ?? 1.6);
   const [angleDraft,setAngleDraft]=useState(null);
   const angle=angleDraft ?? item.angle ?? 0;
   const [dims,setDims]=useState(()=>size(item).map(n=>Number((n/unit).toFixed(4))));
@@ -37,43 +38,71 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
     window.addEventListener("resize",position);window.addEventListener("scroll",position,true);
     return ()=>{observer.disconnect();window.removeEventListener("scroll",position,true);window.removeEventListener("resize",position);el.close();};
   },[anchor]);
-  useEffect(()=>{
-    if(busy)return;
-    function dismissOutside(e){
-      if(!dialog.current?.contains(e.target))close();
-    }
-    document.addEventListener("pointerdown",dismissOutside,true);
-    return ()=>document.removeEventListener("pointerdown",dismissOutside,true);
-  },[busy,close]);
   const seated=event.guests.filter(g=>g.tableId===item.id && !removed.includes(g.id));
   const seats=seated.reduce((count,g)=>count+partySize(g),0);
   const revised=useMemo(()=>{
-    if(dims.some(v=>!Number.isFinite(Number(v)) || Number(v)<.1 || Number(v)>100) || angle==="")return null;
-      const revised={...item,name:name.trim(),color,angle:normalizeAngle(Number(angle)),dimensions:dims.map(Number)};
+    if(dims.some(v=>!Number.isFinite(Number(v)) || Number(v)<.1 || Number(v)>100) || angle==="" || !Number.isInteger(Number(angle)))return null;
+      const revised={...item,name:name.trim(),color,lineWeight,angle:normalizeAngle(Number(angle)),dimensions:dims.map(Number)};
       const [ow,oh]=footprint(item),[nw,nh]=footprint(revised);
       revised.x=item.x+(ow-nw)/2;revised.y=item.y+(oh-nh)/2;
     return revised;
-  },[item,name,color,angle,dims]);
+  },[item,name,color,lineWeight,angle,dims]);
   useLayoutEffect(()=>{
     if(revised)onPreview({item:revised,seats});
   },[revised,seats,onPreview]);
   useLayoutEffect(()=>()=>onPreview(null),[onPreview]);
   function dimension(index,value){setDims(previous=>equal?[value,value]:previous.map((n,i)=>i===index?value:n));}
-  async function apply(e){
-    e.preventDefault();if(busy)return;
-    setError("");setBusy(true);
+  const signature=JSON.stringify([name.trim(),color,lineWeight,Number(angle),dims.map(Number),removed]);
+  const persisted=useRef(signature),writing=useRef(false),closing=useRef(false);
+  const [revision,bump]=useState(0);
+  const latest=useRef(null);
+  const dirty=persisted.current!==signature;
+  async function flush(){
+    if(writing.current)return;
+    const data=latest.current;
+    if(data.signature===persisted.current){if(closing.current)close();return;}
+    if(!data.revised || !fits(data.revised,room)){
+      closing.current=false;
+      setError("Revisa las medidas y el ángulo. El elemento debe quedar dentro del salón.");
+      return;
+    }
+    writing.current=true;setBusy(true);setError("");
     try{
-      if(!revised || !fits(revised,room))throw Error("El elemento debe quedar dentro del salón con estas medidas y orientación.");
-      let next={...event,floorPlan:objects(event).map(i=>i.id===item.id?revised:i)};
-      for(const g of event.guests){
-        if(g.tableId===item.id && removed.includes(g.id))next=assignParty(next,g.id,null);
+      let next={...data.event,floorPlan:objects(data.event).map(i=>i.id===item.id?data.revised:i)};
+      for(const g of data.event.guests){
+        if(g.tableId===item.id && data.removed.includes(g.id))next=assignParty(next,g.id,null);
       }
-      if(await save(next))close();
-      else setError("No se guardaron los cambios. Inténtalo de nuevo.");
-    }catch(e){setError(e.message);}finally{setBusy(false);}
+      if(!await data.save(next))throw Error("No se guardaron los cambios.");
+      persisted.current=data.signature;
+      if(closing.current && latest.current.signature===data.signature)close();
+      else bump(n=>n+1);
+    }catch(e){closing.current=false;setError(e.message);}
+    finally{writing.current=false;setBusy(false);}
   }
-  return <dialog ref={dialog} className="floorItemEditor" aria-label={"Editar "+title} onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();if(!busy)close();}}} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
-    <form onSubmit={apply}><h3>{title}</h3>
+  function finish(){
+    closing.current=true;
+    if(!writing.current)void flush();
+  }
+  useLayoutEffect(()=>{latest.current={event,revised,removed,signature,save,flush,finish};});
+  useEffect(()=>{
+    if(!dirty)return;
+    const timer=setTimeout(()=>latest.current.flush(),350);
+    return ()=>clearTimeout(timer);
+  },[signature,revision,dirty]);
+  useEffect(()=>{
+    function dismissOutside(e){
+      if(dialog.current?.contains(e.target))return;
+      if(writing.current || latest.current.signature!==persisted.current){
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      latest.current.finish();
+    }
+    document.addEventListener("pointerdown",dismissOutside,true);
+    return ()=>document.removeEventListener("pointerdown",dismissOutside,true);
+  },[]);
+  return <dialog ref={dialog} className="floorItemEditor" aria-label={"Editar "+title} onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();finish();}}} onCancel={e=>{e.preventDefault();finish();}}>
+    <form onSubmit={e=>{e.preventDefault();void flush();}}><h3>{title}</h3>
       <label>Nombre<input autoFocus maxLength={60} value={name} placeholder={title} onChange={e=>setName(e.target.value)}/></label>
       <fieldset className="floorPalette"><legend>Color del contorno</legend><div>
         {[1,2,3,4].map(tone=>palette.map(([name,...shades])=>{
@@ -81,6 +110,10 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
           return <button key={hex} type="button" aria-label={label} title={label} aria-pressed={color===hex}
             style={{backgroundColor:hex,color:tone===4 || (tone===3 && [ "Gris","Rojo","Azul","Morado" ].includes(name)) ? "white" : "#17281e"}} onClick={()=>setColor(hex)}>{color===hex?"✓":""}</button>;
         }))}
+      </div></fieldset>
+      <fieldset className="floorWeights"><legend>Grosor del contorno</legend><div>
+        {[[.8,"Fino"],[1.6,"Medio"],[3.2,"Grueso"]].map(([weight,label])=><button key={weight} type="button"
+          aria-pressed={lineWeight===weight} onClick={()=>setLineWeight(weight)}><span aria-hidden="true" style={{height:weight*1.5}}/>{label}</button>)}
       </div></fieldset>
       <div className="editDims">{(equal?[item.shape==="square"?"Lado":"Diámetro"]:["Ancho","Fondo"]).map((label,i)=><label key={label}>{label} (m)<input required type="number" step="any" min=".1" max="100" value={dims[i]} onChange={e=>dimension(i,e.target.value)}/></label>)}</div>
       <details><summary>Girar · {angle}°</summary>
@@ -99,7 +132,11 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
         <small>Para agregar invitados, arrástralos desde el panel derecho hasta la mesa.</small>
       </section>}
       {error && <small role="alert">{error}</small>}
-      <div className="actions"><button type="button" disabled={busy} onClick={close}>Cancelar</button><button className="primary" disabled={busy}>Guardar</button></div>
+      <div className="actions"><small role="status">{busy?"Guardando…":dirty?"Cambios pendientes":"Guardado"}</small>
+        {error && dirty && <button type="button" onClick={()=>void flush()}>Reintentar</button>}
+        <button type="button" onClick={finish}>Cerrar</button>
+        {error && !busy && <button type="button" onClick={close}>Descartar pendientes</button>}
+      </div>
     </form>
   </dialog>;
 }
