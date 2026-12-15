@@ -29,15 +29,16 @@
 }
 
 dialog[open]:has(.fbTrialControls) {
-  box-sizing:border-box; width:min(96vw,520px); max-height:96dvh; height:min(720px,96dvh);
-  padding:clamp(8px,2vh,16px); display:grid; grid-template-rows:auto minmax(0,1fr) auto;
-  gap:6px;
+  box-sizing:border-box; width:min(96vw,624px); max-height:96dvh; height:min(696px,96dvh);
+  margin:auto; overflow:auto;
+  padding:clamp(8px,2vh,19px); display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  gap:7px;
 }
 dialog:has(.fbTrialControls) .dialogHead { margin:0; }
-dialog:has(.fbTrialControls) .dialogHead h2 { font-size:clamp(20px,4vh,28px); }
+dialog:has(.fbTrialControls) .dialogHead h2 { font-size:clamp(24px,4.8vh,34px); }
 dialog:has(.fbTrialControls) .fbTrialControls { margin:0; gap:4px; }
 dialog:has(.fbTrialControls) .fbTrialControls p { margin:0; }
-dialog:has(.fbTrialControls) .fbTrialControls button { font-size:.82rem; padding:6px 10px; }
+dialog:has(.fbTrialControls) .fbTrialControls button { font-size:1rem; padding:7px 12px; }
 
 .tcPreviewFlow > .bubble,.tcPreviewFlow > .replyTrial { margin:6px 0; }
 .tcPreviewFlow > .tcPreviewDay:not(:first-child) { margin-top:14px; }
@@ -45,7 +46,6 @@ dialog:has(.fbTrialControls) .fbTrialControls button { font-size:.82rem; padding
 .tcTextComposer { display:flex; align-items:center; gap:4px; padding:5px 8px; background:#f7f7f5; }
 .tcTextComposer input { min-width:0; flex:1; border-radius:18px; background:white; padding:5px 8px; font:inherit; }
 .tcTextComposer button { flex:none; background:#177659; border:0; border-radius:50%; color:white; padding:5px 8px; }
-dialog[open]:has(.fbTrialControls) { max-height:90dvh; height:min(580px,90dvh); margin:auto; overflow:hidden; }
 dialog:has(.fbTrialControls) .fbTrialControls { flex-shrink:0; }
 @media(max-height:550px) and (min-width:600px) {
   dialog[open]:has(.fbTrialControls) { grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr); }
@@ -58,7 +58,7 @@ dialog:has(.fbTrialControls) .tcPhoneSlot {
   container-type:size; min-height:0; min-width:0; display:grid; place-items:center;
 }
 dialog:has(.fbTrialControls) .tcPreview {
-  width:min(100cqw, calc(100cqh * 70.6 / 146.6), 290px);
+  width:min(100cqw, calc(100cqh * 70.6 / 146.6), 348px);
   height:auto; margin:0; border-radius:12% / 5.8%;
 }
 .tcPreviewScreen { container-type:inline-size; }
