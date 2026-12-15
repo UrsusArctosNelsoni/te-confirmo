@@ -254,16 +254,19 @@ export default function SeatingPlan({w,save,onBack}){
       onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();let d;try{d=JSON.parse(e.dataTransfer.getData(transfer));}catch{return;}if(d.prototype)add(d.prototype,point(e.clientX,e.clientY));if(d.party){const id=e.target.closest("[data-table]")?.dataset.table;if(id)assign(d.party,id);else tell("Suelta la invitación sobre una mesa.");}}}>
       <defs><pattern id="venue-meter-grid" width={unit/4} height={unit/4} patternUnits="userSpaceOnUse"><rect width={unit/4} height={unit/4} fill="#fffefa"/><circle cx="5" cy="5" r=".65" fill="#bacbbd"/></pattern></defs>
       <g ref={world} transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}><g fill="url(#venue-meter-grid)" stroke="#879a89" strokeWidth="2">{room.shape==="circle" ? <circle cx={W/2} cy={H/2} r={W/2}/> : curvedRoom(room.shape) ? <ellipse cx={W/2} cy={H/2} rx={W/2} ry={H/2}/> : <polygon points={boundary(room)}/>}</g>
-      {(ghost?[...items.filter(i=>i.id!==ghost.id),ghost]:items).map(i=>{const pos=ghost?.id===i.id?ghost:i;
+      {/* Keep the captured SVG node in place throughout the drag. */}
+      {items.map(i=>{const pos=ghost?.id===i.id?ghost:i;
         const [width,height]=size(pos),[boxW,boxH]=footprint(pos);
         return <g key={i.id} role="button" tabIndex="0" aria-label={i.name || (i.kind==="table"?"Mesa "+i.number:i.kind)} data-table={i.kind==="table"?i.id:undefined} className={"floorItem"+(selected===i.id?" chosen":"")+(ghost?.id===i.id && ghost.blocked?" blocked":"")}
-        transform={`translate(${pos.x+boxW/2} ${pos.y+boxH/2}) rotate(${pos.angle||0}) translate(${-width/2} ${-height/2})`} onPointerDown={e=>down(e,i)} onDoubleClick={e=>openEditor(i,e.currentTarget)} onKeyDown={e=>{if(e.key==="F2"){e.preventDefault();openEditor(i,e.currentTarget);return;}if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={size(i)[0]} height={size(i)[1]} fill="transparent"/><SymbolShape item={i} used={occupied(w,i.id)}/>
+        transform={`translate(${pos.x+boxW/2} ${pos.y+boxH/2}) rotate(${pos.angle||0}) translate(${-width/2} ${-height/2})`} onPointerDown={e=>down(e,i)} onDoubleClick={e=>openEditor(i,e.currentTarget)} onKeyDown={e=>{if(e.key==="F2"){e.preventDefault();openEditor(i,e.currentTarget);return;}if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={width} height={height} fill="transparent"/><SymbolShape item={pos} used={occupied(w,i.id)}/>
         {selected===i.id && <g transform={`translate(${width/2} 0)`} style={{cursor:"grab"}} onPointerDown={e=>startRotation(e,i)}>
-          <title>Arrastra para girar</title><line y1="0" y2="-18" stroke="#326a50" pointerEvents="none"/>
-          <circle cy="-19" r="10" fill="transparent"/><circle cy="-19" r="5" stroke="#326a50" strokeWidth="1.6" fill="white"/>
+          <title>Arrastra para girar</title><line y1="0" y2="-13" stroke="#326a50" pointerEvents="none"/>
+          <circle cy="-21" r="11" fill="transparent"/>
+          <g transform="translate(0 -21)" pointerEvents="none" fill="none" stroke="#326a50" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M 6 -2 A 6.4 6.4 0 1 0 5 4"/><path d="M 6 -7 L 6 -2 L 1 -2"/>
+          </g>
         </g>}
         {selected===i.id && i.kind==="table" && [[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sy])=>{
-          const [width,height]=size(i);
           return <g key={sx+","+sy} className="floorHandle" style={{cursor:sx===sy?"nwse-resize":"nesw-resize"}} transform={`translate(${sx<0?0:width} ${sy<0?0:height})`} onPointerDown={e=>down(e,i,[sx,sy])}><rect x="-6" y="-6" width="12" height="12" fill="transparent"/><rect x="-2.8" y="-2.8" width="5.6" height="5.6" rx=".8" fill="white" stroke="#326a50"/></g>;
         })}</g>;})}</g></svg>
       <div className="floorCaption">{gesture.current?.rotate && ghost ? `Giro: ${ghost.angle}°` : ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":"Arrastra fuera del salón para retirar un elemento."}</div></div>
