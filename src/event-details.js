@@ -42,3 +42,10 @@ export function detailNotes(event,index) {
   const content=event.eventDetailContent?.[index];
   return [content?.transport ?? event.arrivalTransport,content?.tips ?? event.arrivalTips];
 }
+
+export function detailMap(event,index,body) {
+  const map=detailValues(event,index).mapa?.trim();
+  if(map && body.includes(map) && /^https?:\/\//i.test(map))return map;
+  const address=event.eventDetailContent?.[index]?.address?.trim();
+  return address ? "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address) : "";
+}

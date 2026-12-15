@@ -5,7 +5,7 @@ import ChatPreviewFrame, {ReplyComposer} from "./ChatPreviewFrame.jsx";
 import {previewDay,dayLabel} from "./preview-calendar.js";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import { invite, mediaFor, invitationEnding } from "./model.js";
-import { stageMessage, stages } from "./journey.js";
+import { catalogEvent, stageMessage, stages } from "./journey.js";
 import { scenario, slotStage, slotIndex } from "./flow.js";
 
 export default function FlowTrial({ w, guest, demo }) {
@@ -32,7 +32,7 @@ export default function FlowTrial({ w, guest, demo }) {
     const date=id==="thanks"?previousDay:Math.max(previousDay ?? planned,planned);
     const separator=date!==previousDay;previousDay=date;
     const stage = slotStage(id);
-    if (id==="thanks") return <GuestChoiceDemo key={id} w={w} index={slotIndex(w,id)} count={confirmed} body={stageMessage(w,{...guest,confirmed},stage,slotIndex(w,id)).body}/>;
+    if (id==="thanks") return <GuestChoiceDemo key={id} w={w} index={slotIndex(w,id)} count={confirmed} body={stageMessage(catalogEvent(w,stage,slotIndex(w,id)),{...guest,confirmed},stage,slotIndex(w,id)).body}/>;
     return <React.Fragment key={id}>{separator && <div className="tcPreviewDay">{dayLabel(date)}</div>}<div className="bubble">{id === "invite" ? <>
       <AttachmentPreview media={mediaFor(w)}/><p>{invite(w,guest)}</p>{invitationEnding(w,guest) && <strong>{invitationEnding(w,guest)}</strong>}
     </> : <EventDetailContent event={w} stage={stage} index={slotIndex(w,id)}>{stageMessage(w,{...guest,confirmed},stage,slotIndex(w,id)).body}</EventDetailContent>}{id==="invite" && !answer && <div className="replyKeys"><button onClick={()=>respond(true)}>Sí, confirmo</button><button onClick={()=>respond(false)}>No podré ir</button></div>}</div></React.Fragment>;

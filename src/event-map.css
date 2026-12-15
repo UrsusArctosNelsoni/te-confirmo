@@ -1,0 +1,5 @@
+.eventMapAction {
+  display:block; margin-top:.5em; padding:.5em; text-align:center;
+  border-top:1px solid #d4ded8; color:#076750; font-weight:600;
+}
+.eventMapAction[aria-disabled="true"] { color:#627168; }
