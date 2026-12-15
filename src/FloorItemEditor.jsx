@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
+import React,{useEffect,useMemo,useLayoutEffect,useRef,useState} from "react";
 import {assignParty,objects,partySize} from "./seating.js";
 import {size,unit,footprint,fits} from "./venue.js";
 
@@ -15,7 +15,7 @@ const palette=[
   ["Verde","#e6efe3","#ccdfc6","#b1cda7","#93b788"]
 ];
 
-export default function FloorItemEditor({item,event,room,anchor,save,close}){
+export default function FloorItemEditor({item,event,room,anchor,onPreview,save,close}){
   const dialog=useRef(null);
   const table=item.kind==="table",equal=table && ["round","cocktail","square"].includes(item.shape);
   const title=table?"Mesa "+item.number:item.kind;
@@ -28,12 +28,14 @@ export default function FloorItemEditor({item,event,room,anchor,save,close}){
     const el=dialog.current;el.show();
     const position=()=>{
       const rect=el.getBoundingClientRect();
-      el.style.left=Math.max(8,Math.min(anchor.left,innerWidth-rect.width-8))+"px";
-      el.style.top=Math.max(8,Math.min(anchor.top,innerHeight-rect.height-8))+"px";
+      const board=anchor.board.getBoundingClientRect();
+      const left=anchor.dockRight ? board.right-rect.width-12 : board.left+12;
+      el.style.left=Math.max(8,Math.min(left,innerWidth-rect.width-8))+"px";
+      el.style.top=Math.max(8,Math.min(board.top+12,innerHeight-rect.height-8))+"px";
     };
-    position();const observer=new ResizeObserver(position);observer.observe(el);
-    window.addEventListener("resize",position);
-    return ()=>{observer.disconnect();window.removeEventListener("resize",position);el.close();};
+    position();const observer=new ResizeObserver(position);observer.observe(el);observer.observe(anchor.board);
+    window.addEventListener("resize",position);window.addEventListener("scroll",position,true);
+    return ()=>{observer.disconnect();window.removeEventListener("scroll",position,true);window.removeEventListener("resize",position);el.close();};
   },[anchor]);
   useEffect(()=>{
     if(busy)return;
@@ -45,15 +47,23 @@ export default function FloorItemEditor({item,event,room,anchor,save,close}){
   },[busy,close]);
   const seated=event.guests.filter(g=>g.tableId===item.id && !removed.includes(g.id));
   const seats=seated.reduce((count,g)=>count+partySize(g),0);
+  const revised=useMemo(()=>{
+    if(dims.some(v=>!Number.isFinite(Number(v)) || Number(v)<.1 || Number(v)>100) || angle==="")return null;
+      const revised={...item,name:name.trim(),color,angle:normalizeAngle(Number(angle)),dimensions:dims.map(Number)};
+      const [ow,oh]=footprint(item),[nw,nh]=footprint(revised);
+      revised.x=item.x+(ow-nw)/2;revised.y=item.y+(oh-nh)/2;
+    return revised;
+  },[item,name,color,angle,dims]);
+  useLayoutEffect(()=>{
+    if(revised)onPreview({item:revised,seats});
+  },[revised,seats,onPreview]);
+  useLayoutEffect(()=>()=>onPreview(null),[onPreview]);
   function dimension(index,value){setDims(previous=>equal?[value,value]:previous.map((n,i)=>i===index?value:n));}
   async function apply(e){
     e.preventDefault();if(busy)return;
     setError("");setBusy(true);
     try{
-      const revised={...item,name:name.trim(),color,angle:normalizeAngle(Number(angle)),dimensions:dims.map(Number)};
-      const [ow,oh]=footprint(item),[nw,nh]=footprint(revised);
-      revised.x=item.x+(ow-nw)/2;revised.y=item.y+(oh-nh)/2;
-      if(!fits(revised,room))throw Error("El elemento debe quedar dentro del salón con estas medidas y orientación.");
+      if(!revised || !fits(revised,room))throw Error("El elemento debe quedar dentro del salón con estas medidas y orientación.");
       let next={...event,floorPlan:objects(event).map(i=>i.id===item.id?revised:i)};
       for(const g of event.guests){
         if(g.tableId===item.id && removed.includes(g.id))next=assignParty(next,g.id,null);
