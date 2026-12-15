@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useLayoutEffect,useRef,useState} from "react";
 import {assignParty,objects,partySize} from "./seating.js";
-import {size,unit,footprint,fits} from "./venue.js";
+import {outlineColor,size,unit,footprint,fits} from "./venue.js";
 
 const normalizeAngle=degrees=>((degrees%360)+360)%360;
 
@@ -19,7 +19,7 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
   const dialog=useRef(null);
   const table=item.kind==="table",equal=table && ["round","cocktail","square"].includes(item.shape);
   const title=table?"Mesa "+item.number:item.kind;
-  const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || "#000000");
+  const [name,setName]=useState(item.name || ""),[color,setColor]=useState(outlineColor(item));
   const [lineStyle,setLineStyle]=useState(item.lineStyle ?? "solid");
   const [lineWeight,setLineWeight]=useState(item.lineWeight ?? .8);
   const [angleDraft,setAngleDraft]=useState(null);

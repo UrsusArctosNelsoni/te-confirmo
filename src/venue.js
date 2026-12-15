@@ -11,6 +11,42 @@ export const groups = {
   "Servicios":["Baños","Cocina","Entrada principal","Salida de emergencia"],
   "Mobiliario":["Photo booth","Sala lounge","Planta"]
 };
+export function outlineColor(item){
+  if(item.color)return item.color;
+  if(groups["Áreas principales"].includes(item.kind))return "#0070c0";
+  if(groups.Estructura.includes(item.kind))return "#bf9000";
+  if(groups.Servicios.includes(item.kind))return "#548235";
+  return "#000000";
+}
+
+export function chairPositions(item){
+  const n=Math.min(item.capacity || 0,32),[w,h]=size(item);
+  const positions=[];
+  if(!n)return positions;
+  if(["round","cocktail","half"].includes(item.shape)){
+    for(let i=0;i<n;i++){
+      if(item.shape==="half"){
+        const a=Math.PI*(i+.5)/n;
+        positions.push([w/2-(w/2+5)*Math.cos(a),h-(h+5)*Math.sin(a)]);
+      }else{
+        const a=2*Math.PI*i/n-Math.PI/2;
+        positions.push([w/2+(w/2+5)*Math.cos(a),h/2+(h/2+5)*Math.sin(a)]);
+      }
+    }
+    return positions;
+  }
+  // Opposite sides get any extra seats first. Banquet tables reserve their ends.
+  const ends=item.shape==="square" ? Math.floor(n/4)*2+Math.max(0,n%4-2) : n>=4 ? 2 : 0;
+  const sides=[Math.ceil((n-ends)/2),Math.ceil(ends/2),Math.floor((n-ends)/2),Math.floor(ends/2)];
+  sides.forEach((count,side)=>{
+    for(let i=0;i<count;i++){
+      const t=(i+.5)/count;
+      positions.push([[w*t,-5],[w+5,h*t],[w*(1-t),h+5],[-5,h*(1-t)]][side]);
+    }
+  });
+  return positions;
+}
+
 export function size(i){
   if(i.dimensions) return i.dimensions.map(m => m * unit);
   if(i.kind==="table"){const t=tableTypes.find(t=>t[0]===i.shape)||tableTypes[1];return [t[3],t[4]];}

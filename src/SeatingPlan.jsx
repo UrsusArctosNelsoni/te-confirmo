@@ -4,7 +4,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {Armchair,Bath,DoorOpen,Flag,Flower2,Gift,GripVertical,Grid,Maximize,Minus,Music,Plus,Square,Users,Utensils,Wine} from "lucide-react";
 import Choice from "./Choice.jsx";
 import {objects,tables,occupied,partySize,assignParty,renumber} from "./seating.js";
-import {unit,tableTypes,groups,size,footprint,rotationVector,defaultRoom,roomShapes,equalSides,curvedRoom,insideRoom,boundary,fits,align,preset,typeKey,placementError,hasSpaceForNewItem} from "./venue.js";
+import {unit,tableTypes,groups,outlineColor,chairPositions,size,footprint,rotationVector,defaultRoom,roomShapes,equalSides,curvedRoom,insideRoom,boundary,fits,align,preset,typeKey,placementError,hasSpaceForNewItem} from "./venue.js";
 import "./seating.css";
 
 const icons={"Pista de baile":Grid,"Escenario":Flag,"Cabina de DJ":Music,"Mesa de regalos":Gift,"Barra":Wine,"Bufé":Utensils,"Baños":Bath,"Entrada principal":DoorOpen,"Salida de emergencia":DoorOpen,"Cocina":Utensils,"Sala lounge":Armchair,"Planta":Flower2};
@@ -13,16 +13,12 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function startDrag(e,data){e.dataTransfer.setData(transfer,JSON.stringify(data));e.dataTransfer.effectAllowed="copyMove";}
 function SymbolShape({item,used=0,mini=false}){
   const [w,h]=size(item),table=item.kind==="table",round=["round","cocktail"].includes(item.shape);
-  const chairs=Math.min(item.capacity || 0,32),Icon=icons[item.kind]||Square;
+  const Icon=icons[item.kind]||Square;
   const weight=item.lineWeight ?? .8;
   const pattern=item.lineStyle==="dotted" ? `0 ${4*weight}` : item.lineStyle==="dashed" ? `${5*weight} ${3*weight}` : "none";
-  return <g className={table?"tableGlyph":"fixtureGlyph"} style={{"--item-outline":item.color,"--item-weight":weight,"--selected-weight":weight*1.875,"--item-pattern":pattern,"--item-cap":item.lineStyle==="dotted"?"round":"butt"}}>
-    {table && Array.from({length:chairs},(_,i)=>{
-      const a=2*Math.PI*i/chairs-Math.PI/2,top=Math.ceil(chairs/2),side=i<top?top:chairs-top;
-      const x=round?w/2+(w/2+5)*Math.cos(a):w*((i<top?i:i-top)+.5)/side;
-      const y=round?h/2+(h/2+5)*Math.sin(a):i<top?-5:h+5;
-      return <circle key={i} cx={x} cy={y} r={3.4} className={i<used?"taken":"chair"}/>;
-    })}
+  return <g className={table?"tableGlyph":"fixtureGlyph"} style={{"--item-outline":outlineColor(item),"--item-weight":weight,"--selected-weight":weight*1.875,"--item-pattern":pattern,"--item-cap":item.lineStyle==="dotted"?"round":"butt"}}>
+    {table && chairPositions(item).map(([x,y],i)=>
+      <circle key={i} cx={x} cy={y} r={3.4} className={i<used?"taken":"chair"}/> )}
     {round || ["Columna","Planta"].includes(item.kind)?<ellipse cx={w/2} cy={h/2} rx={w/2} ry={h/2}/>:
       item.shape==="half"?<path d={`M0,${h} A${w/2},${h} 0 0 1 ${w},${h} Z`}/>:
       <rect width={w} height={h} rx={item.shape==="honor"?16:4}/>}
