@@ -128,7 +128,7 @@ export default function SeatingPlan({w,save,onBack}){
   function openEditor(i,node){
     if(lock.current)return;
     const rect=node.getBoundingClientRect();
-    select(i.id);pick("");setEditor({id:i.id,left:rect.right+8,top:rect.top});
+    select(i.id);pick("");if(i.kind==="table")setSettings(false);setEditor({id:i.id,left:rect.right+8,top:rect.top});
   }
   function assign(id,tableId){try{persist(assignParty(w,id,tableId),"Asignación guardada.");pick("");}catch(e){tell(e.message);}}
   function move(i,x,y){x=Math.round(x);y=Math.round(y);const error=placementError({...i,x,y},room);if(error){tell(error+" Se conservó la posición anterior.");return;}persist({...w,floorPlan:[...items.filter(o=>o.id!==i.id),{...i,x,y}]},"Posición guardada.");}
