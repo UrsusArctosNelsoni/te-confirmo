@@ -6,11 +6,15 @@ import {flowSettings} from "./flow.js";
 import {summarize,dateLabel,issueAdvice} from "./delivery-summary.js";
 import "./delivery-report.css";
 
+const exampleManualGuests=["Ana García","Sofía López","Miguel Hernández","Lucía Torres","Daniel Ruiz"].map((name,i)=>({
+  id:"manual-"+i,name,phone:"+1202555010"+i
+}));
+
 function example() {
   const stamp="2027-02-23T16:00:00Z";
-  const jobs=Array.from({length:200},(_,i)=>({id:i+1,guest:String(i),name:"Invitado "+(i+1),
-    phone:"+52551000"+String(i).padStart(4,"0"),kind:"invite",state:i<10?"failed":"delivered",
-    detail:i<10?"131026 · WhatsApp no pudo entregar el mensaje.":"",due:stamp,attempted_at:stamp}));
+  const jobs=Array.from({length:195},(_,i)=>({id:i+1,guest:String(i),name:"Invitado "+(i+1),
+    phone:"+52551000"+String(i).padStart(4,"0"),kind:"invite",state:i<5?"failed":"delivered",
+    detail:i<5?"131026 · WhatsApp no pudo entregar el mensaje.":"",due:stamp,attempted_at:stamp}));
   return [...jobs,...jobs.slice(0,20).map((r,i)=>({...r,id:201+i,kind:"reminder1",state:"queued",due:"2027-03-23T16:00:00Z",attempted_at:null,detail:""}))];
 }
 async function request(event,body) {
@@ -26,6 +30,7 @@ export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeA
   const [live,setLive]=useState(null),[sample,setSample]=useState(null),[expanded,expand]=useState("");
   const [drafts,setDrafts]=useState({}),[examplePhones,setExamplePhones]=useState({});
   const [notice,setNotice]=useState(""),[failure,setFailure]=useState(""),[busy,setBusy]=useState(false);
+  const [sampleManual,setSampleManual]=useState([]);
   const seq=useRef(0);
   const refresh=useCallback(async()=>{
     if(!cloud)return;
@@ -46,11 +51,12 @@ export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeA
   },[attention]);
   useEffect(()=>{
     if(!simulated && cloud && (failure || live===null)){onTotals(null);return;}
-    onTotals({issues:groups.reduce((n,g)=>n+g.issues.length,0),
+    onTotals({issues:groups.reduce((n,g)=>n+g.issues.length,simulated?sampleManual.length:0),
       sent:rows.filter(r=>r.kind==="invite" && ["sent","delivered","read"].includes(r.state)).length,simulated});
-  },[live,sample,failure,cloud,onTotals,w.demoInvites]);
-  const manualGuests=simulated ? [] : w.guests.filter(pendingManualInvitation);
+  },[live,sample,sampleManual,failure,cloud,onTotals,w.demoInvites]);
+  const manualGuests=simulated ? sampleManual : w.guests.filter(pendingManualInvitation);
   async function markContacted(guest) {
+    if(simulated){setSampleManual(previous=>previous.filter(g=>g.id!==guest.id));return;}
     setBusy(true);
     try {
       await save({...w,guests:w.guests.map(g=>g.id===guest.id ? {...g,manuallyContactedPhone:g.phone} : g)});
@@ -106,8 +112,8 @@ export default function DeliveryReport({w,cloud,save,refreshKey,attention,closeA
   return <section className="panel deliveryReport"><div className="sectionTop"><h2 ref={heading} tabIndex={-1}>{attention?"Mensajes que requieren atención":"Resumen de envíos"}</h2><div className="actions">
     {attention && <button onClick={closeAttention}>Ver todos los envíos</button>}
     {cloud && !simulated && <button onClick={refresh}>Actualizar</button>}
-    <button disabled={busy} onClick={()=>{setSample(simulated?null:example());expand("");setDrafts({});setExamplePhones({});setNotice("");}}>{simulated?"Salir del ejemplo":"Ver ejemplo"}</button></div></div>
-    {simulated && <p>Ejemplo · 200 invitaciones. Los reenvíos se simulan en pantalla.</p>}
+    <button disabled={busy} onClick={()=>{setSample(simulated?null:example());setSampleManual(simulated?[]:exampleManualGuests);expand(simulated?"":"invite/2027-02-23");setDrafts({});setExamplePhones({});setNotice("");}}>{simulated?"Salir del ejemplo":"Ver ejemplo"}</button></div></div>
+    {simulated && <p>Ejemplo · 200 invitaciones. Los reenvíos y el seguimiento manual se simulan en pantalla.</p>}
     {!simulated && failure && <p role="alert">{failure}</p>}
     {notice && <p role="status">{notice}</p>}
     {manualGuests.length>0 && <article className="deliveryBatch"><h3>Seguimiento manual · Estados Unidos</h3>
