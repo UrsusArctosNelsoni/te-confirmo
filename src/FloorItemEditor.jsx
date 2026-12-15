@@ -5,21 +5,21 @@ import {size,unit,footprint,fits} from "./venue.js";
 const normalizeAngle=degrees=>((degrees%360)+360)%360;
 
 const palette=[
-  ["Gris","#f4f4f0","#dedfd9","#bec3ba","#9aa398"],
-  ["Arena","#f6eddc","#f1dcaf","#e7c482","#d5ac66"],
-  ["Coral","#fae9e4","#f4cdc2","#edb1a3","#dc9285"],
-  ["Rosa","#f7e8ef","#efcfdf","#e4b2cb","#d397b9"],
-  ["Lavanda","#efebf6","#ddd3ee","#c7b8e2","#b09bd1"],
-  ["Azul","#e8f1fa","#d0e3f6","#afcfe9","#8eb7d8"],
-  ["Turquesa","#e4f4f1","#c5e7e2","#a3d6cd","#80bfb5"],
-  ["Verde","#e6efe3","#ccdfc6","#b1cda7","#93b788"]
+  ["Gris","#d9d9d9","#a6a6a6","#404040","#000000"],
+  ["Rojo","#ffc7ce","#ff8080","#ff0000","#c00000"],
+  ["Naranja","#fce4d6","#f4b183","#ffc000","#c65911"],
+  ["Amarillo","#fff2cc","#ffe699","#ffff00","#bf9000"],
+  ["Verde","#e2efda","#92d050","#00b050","#548235"],
+  ["Celeste","#ddebf7","#9dc3e6","#00b0f0","#0070c0"],
+  ["Azul","#d9e2f3","#8ea9db","#4472c4","#002060"],
+  ["Morado","#e4dfec","#b4a7d6","#7030a0","#452460"]
 ];
 
 export default function FloorItemEditor({item,event,room,anchor,onPreview,save,close}){
   const dialog=useRef(null);
   const table=item.kind==="table",equal=table && ["round","cocktail","square"].includes(item.shape);
   const title=table?"Mesa "+item.number:item.kind;
-  const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || (table?"#e6efe3":"#f6eddc"));
+  const [name,setName]=useState(item.name || ""),[color,setColor]=useState(item.color || "#404040");
   const [angleDraft,setAngleDraft]=useState(null);
   const angle=angleDraft ?? item.angle ?? 0;
   const [dims,setDims]=useState(()=>size(item).map(n=>Number((n/unit).toFixed(4))));
@@ -75,11 +75,11 @@ export default function FloorItemEditor({item,event,room,anchor,onPreview,save,c
   return <dialog ref={dialog} className="floorItemEditor" aria-label={"Editar "+title} onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();if(!busy)close();}}} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
     <form onSubmit={apply}><h3>{title}</h3>
       <label>Nombre<input autoFocus maxLength={60} value={name} placeholder={title} onChange={e=>setName(e.target.value)}/></label>
-      <fieldset className="floorPalette"><legend>Color</legend><div>
+      <fieldset className="floorPalette"><legend>Color del contorno</legend><div>
         {[1,2,3,4].map(tone=>palette.map(([name,...shades])=>{
           const hex=shades[tone-1],label=name+" · tono "+tone;
           return <button key={hex} type="button" aria-label={label} title={label} aria-pressed={color===hex}
-            style={{backgroundColor:hex}} onClick={()=>setColor(hex)}>{color===hex?"✓":""}</button>;
+            style={{backgroundColor:hex,color:tone===4 || (tone===3 && [ "Gris","Rojo","Azul","Morado" ].includes(name)) ? "white" : "#17281e"}} onClick={()=>setColor(hex)}>{color===hex?"✓":""}</button>;
         }))}
       </div></fieldset>
       <div className="editDims">{(equal?[item.shape==="square"?"Lado":"Diámetro"]:["Ancho","Fondo"]).map((label,i)=><label key={label}>{label} (m)<input required type="number" step="any" min=".1" max="100" value={dims[i]} onChange={e=>dimension(i,e.target.value)}/></label>)}</div>

@@ -14,7 +14,7 @@ function startDrag(e,data){e.dataTransfer.setData(transfer,JSON.stringify(data))
 function SymbolShape({item,used=0,mini=false}){
   const [w,h]=size(item),table=item.kind==="table",round=["round","cocktail"].includes(item.shape);
   const chairs=Math.min(item.capacity || 0,32),Icon=icons[item.kind]||Square;
-  return <g className={table?"tableGlyph":"fixtureGlyph"} style={{"--item-fill":item.color}}>
+  return <g className={table?"tableGlyph":"fixtureGlyph"} style={{"--item-outline":item.color}}>
     {table && Array.from({length:chairs},(_,i)=>{
       const a=2*Math.PI*i/chairs-Math.PI/2,top=Math.ceil(chairs/2),side=i<top?top:chairs-top;
       const x=round?w/2+(w/2+5)*Math.cos(a):w*((i<top?i:i-top)+.5)/side;
