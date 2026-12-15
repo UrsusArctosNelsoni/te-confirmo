@@ -19,8 +19,9 @@ export function outlineColor(item){
   return "#000000";
 }
 
+export const maxChairSymbols=32;
 export function chairPositions(item){
-  const n=Math.min(item.capacity || 0,32),[w,h]=size(item);
+  const n=Math.min(item.capacity || 0,maxChairSymbols),[w,h]=size(item);
   const positions=[];
   if(!n)return positions;
   if(["round","cocktail","half"].includes(item.shape)){

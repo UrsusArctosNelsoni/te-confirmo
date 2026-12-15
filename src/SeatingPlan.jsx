@@ -4,7 +4,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {Armchair,Bath,DoorOpen,Flag,Flower2,Gift,GripVertical,Grid,Maximize,Minus,Music,Plus,Square,Users,Utensils,Wine} from "lucide-react";
 import Choice from "./Choice.jsx";
 import {objects,tables,occupied,partySize,assignParty,renumber} from "./seating.js";
-import {unit,tableTypes,groups,outlineColor,chairPositions,size,footprint,rotationVector,defaultRoom,roomShapes,equalSides,curvedRoom,insideRoom,boundary,fits,align,preset,typeKey,placementError,hasSpaceForNewItem} from "./venue.js";
+import {unit,tableTypes,groups,outlineColor,chairPositions,maxChairSymbols,size,footprint,rotationVector,defaultRoom,roomShapes,equalSides,curvedRoom,insideRoom,boundary,fits,align,preset,typeKey,placementError,hasSpaceForNewItem} from "./venue.js";
 import "./seating.css";
 
 const icons={"Pista de baile":Grid,"Escenario":Flag,"Cabina de DJ":Music,"Mesa de regalos":Gift,"Barra":Wine,"Bufé":Utensils,"Baños":Bath,"Entrada principal":DoorOpen,"Salida de emergencia":DoorOpen,"Cocina":Utensils,"Sala lounge":Armchair,"Planta":Flower2};
@@ -18,7 +18,7 @@ function SymbolShape({item,used=0,mini=false}){
   const pattern=item.lineStyle==="dotted" ? `0 ${4*weight}` : item.lineStyle==="dashed" ? `${5*weight} ${3*weight}` : "none";
   return <g className={table?"tableGlyph":"fixtureGlyph"} style={{"--item-outline":outlineColor(item),"--item-weight":weight,"--selected-weight":weight*1.875,"--item-pattern":pattern,"--item-cap":item.lineStyle==="dotted"?"round":"butt"}}>
     {table && chairPositions(item).map(([x,y],i)=>
-      <circle key={i} cx={x} cy={y} r={3.4} className={i<used?"taken":"chair"}/> )}
+      <circle key={i} cx={x} cy={y} r={3.4} className={i<Math.round(used*Math.min(1,maxChairSymbols/item.capacity))?"taken":"chair"}/> )}
     {round || ["Columna","Planta"].includes(item.kind)?<ellipse cx={w/2} cy={h/2} rx={w/2} ry={h/2}/>:
       item.shape==="half"?<path d={`M0,${h} A${w/2},${h} 0 0 1 ${w},${h} Z`}/>:
       <rect width={w} height={h} rx={item.shape==="honor"?16:4}/>}
@@ -79,11 +79,17 @@ export default function SeatingPlan({w,save,onBack}){
     const wheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),point(e.clientX,e.clientY,el));};
     el.addEventListener("wheel",wheel,{passive:false});return ()=>el.removeEventListener("wheel",wheel);
   },[W,H]);
+  function paletteItem(key){
+    const type=tableTypes.find(([shape])=>shape===key);
+    const capacity=cap===""?type?.[2]:Number(cap);
+    if(type && (!Number.isInteger(capacity)||capacity<1||capacity>999))return null;
+    const proto=type?{kind:"table",shape:key,capacity}:{kind:key};
+    return {...proto,dimensions:preset(proto,w.tableDimensions)};
+  }
   function add(prototype,pos){
-    const t=tableTypes.find(t=>t[0]===prototype),capacity=Number(cap || t?.[2]);
-    if(t && (!Number.isInteger(capacity)||capacity<1||capacity>999)){tell("Elige entre 1 y 999 lugares.");return;}
-    const obj={id:crypto.randomUUID(),kind:t?"table":prototype,...(t && {shape:t[0],capacity,number:1+Math.max(0,...all.map(i=>i.number))})};
-    obj.dimensions=preset(obj,w.tableDimensions);
+    const proto=paletteItem(prototype);
+    if(!proto){tell("Elige entre 1 y 999 lugares.");return;}
+    const obj={...proto,id:crypto.randomUUID(),...(proto.kind==="table" && {number:1+Math.max(0,...all.map(i=>i.number))})};
     const [a,b]=size(obj);
     let x,y;
     if(pos){x=Math.round(pos.x-a/2);y=Math.round(pos.y-b/2);}
@@ -238,10 +244,12 @@ export default function SeatingPlan({w,save,onBack}){
     if(items.some(i=>!fits(i,r))){tell("Hay elementos fuera de ese contorno. Amplía las medidas o mueve los elementos hacia el centro.");return;}
     if(await persist({...w,seatingRoom:r},"Dimensiones guardadas.")){setConfig(null);view({zoom:1,x:0,y:0});}
   }
-  function tile(key,label,capacity){
-    const proto=capacity?{kind:"table",shape:key,capacity}:{kind:key};const [x,y]=size(proto);
-    return <button key={key} draggable onDragStart={e=>startDrag(e,{prototype:key})} disabled={busy} onClick={()=>add(key)}>
-      <svg viewBox={`-10 -10 ${x+20} ${y+20}`} aria-hidden="true"><SymbolShape item={proto} mini/></svg><span>{label}{capacity && <small>{cap||capacity} lugares</small>}</span><GripVertical size={12}/></button>;
+  function tile(key,label){
+    const proto=paletteItem(key);
+    const [x,y]=proto?size(proto):[32,32];
+    return <button key={key} draggable={!!proto && !busy} onDragStart={e=>startDrag(e,{prototype:key})} disabled={busy || !proto} onClick={()=>add(key)}>
+      <svg viewBox={`-10 -10 ${x+20} ${y+20}`} aria-hidden="true">{proto && <SymbolShape item={proto} mini/>}</svg>
+      <span>{label}{!proto?<small>Elige de 1 a 999 lugares</small>:proto.kind==="table" && <small>{proto.capacity} lugares{proto.capacity>maxChairSymbols?" · Vista simplificada":""}</small>}</span><GripVertical size={12}/></button>;
   }
   return <section className="floorStudio" onKeyDown={editor ? undefined : clipboardShortcut}>
     {editor && item && editor.id===item.id && <FloorItemEditor key={item.id} item={item} event={w} room={room} anchor={editor} onPreview={setEditPreview}
@@ -251,7 +259,7 @@ export default function SeatingPlan({w,save,onBack}){
     {w.couple && <strong className="floorEventName" title={w.couple}>{w.couple}</strong>}
     </header>
     <div className="floorColumns"><aside className="floorPalette"><h3>Elementos</h3><p>Arrastra o toca para colocar.</p>
-      <details open><summary>Mesas</summary><label>Lugares por mesa<input type="number" placeholder="Según la forma" min="1" max="999" value={cap} onChange={e=>setCap(e.target.value)}/></label>{tableTypes.map(([key,name,n])=>tile(key,"Mesa "+name.toLowerCase(),n))}</details>
+      <details open><summary>Mesas</summary><label>Lugares por mesa<input type="number" placeholder="Según la forma" min="1" max="999" value={cap} onChange={e=>setCap(e.target.value)}/></label>{tableTypes.map(([key,name])=>tile(key,"Mesa "+name.toLowerCase()))}</details>
       {Object.entries(groups).map(([name,list])=><details key={name}><summary>{name}</summary>{list.map(key=>tile(key,key))}</details>)}</aside>
     <div className="floorPaper"><svg ref={svg} className="floorCanvas" aria-label="Plano del salón" viewBox={`-24 -24 ${W+48} ${H+48}`}
       onPointerDown={e=>down(e)} onPointerMove={motion} onPointerUp={up} onLostPointerCapture={()=>{gesture.current=null;preview(null);}} onPointerCancel={()=>{gesture.current=null;preview(null);}}
@@ -274,7 +282,7 @@ export default function SeatingPlan({w,save,onBack}){
         {selected===i.id && i.kind==="table" && [[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sy])=>{
           return <g key={sx+","+sy} className="floorHandle" style={{cursor:sx===sy?"nwse-resize":"nesw-resize"}} transform={`translate(${sx<0?0:width} ${sy<0?0:height})`} onPointerDown={e=>down(e,i,[sx,sy])}><rect x="-6" y="-6" width="12" height="12" fill="transparent"/><rect x="-2.8" y="-2.8" width="5.6" height="5.6" rx=".8" fill="white" stroke="#326a50"/></g>;
         })}</g>;})}</g></svg>
-      <div className="floorCaption">{gesture.current?.rotate && ghost ? `Giro: ${ghost.angle}°` : ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":"Arrastra fuera del salón para retirar un elemento."}</div></div>
+      <div className="floorCaption">{gesture.current?.rotate && ghost ? `Giro: ${ghost.angle}°` : ghost?.outside?"Suelta para retirar del plano":ghost?.dimensions && gesture.current?.corner?"Suelta para aplicar las medidas a todas las mesas de este tipo.":items.some(i=>i.kind==="table" && i.capacity>maxChairSymbols)?`Vista simplificada: las mesas de más de ${maxChairSymbols} lugares muestran ${maxChairSymbols} sillas. El contador indica la ocupación real.`:"Arrastra fuera del salón para retirar un elemento."}</div></div>
     <aside className="floorGuests"><div className="floorSwitch"><button aria-pressed={!settings} onClick={()=>setSettings(false)}>Invitados</button><button aria-pressed={settings} onClick={()=>setSettings(true)}>Ajustes</button></div>{settings?<div className="floorInspector"><h3>Plano del salón</h3><div><button onClick={()=>{tell("");setConfig(config?null:{...room});}}>Medidas del salón</button><button disabled={busy||all.length<2} onClick={()=>{try{persist({...w,floorPlan:align(items,room)},"Mesas alineadas por filas.");}catch(e){tell(e.message);}}}>Autoalinear</button><button disabled={busy||all.length<2} onClick={()=>persist(renumber(w),"Mesas renumeradas.")}>Renumerar</button><button disabled={busy||!items.length} onClick={resetLayout}>Restablecer plano</button></div>    {config && <form className="floorConfig" onSubmit={changeRoom}><label>Contorno<Choice renderLabel={outlineLabel} value={config.shape} onChange={e=>setConfig({...config,shape:e.target.value})}>{Object.entries(roomShapes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</Choice></label>
       {Object.entries({width:config.shape==="circle"?"Diámetro (m)":config.shape==="square"?"Lado (m)":"Ancho (m)",...(!equalSides(config.shape) && {depth:"Fondo (m)"}),...(config.shape==="L" && {cutWidth:"Ancho del recorte (m)",cutDepth:"Fondo del recorte (m)"})}).map(([key,label])=><label key={key}>{label}<input type="number" required min=".1" max="500" step=".1" value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})}/></label>)}<button disabled={busy}>Aplicar medidas</button>{notice && <small>{notice}</small>}</form>}
 <h3>Selección</h3>{item?<><strong>{item.kind==="table"?"Mesa "+item.number:item.kind}</strong>{item.kind==="table" && <label>Orientación de la mesa
