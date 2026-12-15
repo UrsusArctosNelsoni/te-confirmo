@@ -1,3 +1,4 @@
+import FloorItemEditor from "./FloorItemEditor.jsx";
 import SeatReview from "./SeatReview.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import {Armchair,Bath,DoorOpen,Flag,Flower2,Gift,GripVertical,Grid,Maximize,Minus,Music,Plus,Square,Users,Utensils,Wine} from "lucide-react";
@@ -13,7 +14,7 @@ function startDrag(e,data){e.dataTransfer.setData(transfer,JSON.stringify(data))
 function SymbolShape({item,used=0,mini=false}){
   const [w,h]=size(item),table=item.kind==="table",round=["round","cocktail"].includes(item.shape);
   const chairs=Math.min(item.capacity || 0,32),Icon=icons[item.kind]||Square;
-  return <g className={table?"tableGlyph":"fixtureGlyph"}>
+  return <g className={table?"tableGlyph":"fixtureGlyph"} style={{"--item-fill":item.color}}>
     {table && Array.from({length:chairs},(_,i)=>{
       const a=2*Math.PI*i/chairs-Math.PI/2,top=Math.ceil(chairs/2),side=i<top?top:chairs-top;
       const x=round?w/2+(w/2+5)*Math.cos(a):w*((i<top?i:i-top)+.5)/side;
@@ -24,7 +25,7 @@ function SymbolShape({item,used=0,mini=false}){
       item.shape==="half"?<path d={`M0,${h} A${w/2},${h} 0 0 1 ${w},${h} Z`}/>:
       <rect width={w} height={h} rx={item.shape==="honor"?16:4}/>}
     {!table && <Icon x={w/2-8} y={mini?h/2-8:Math.max(1,h/2-17)} width={16} height={16} fill="none" stroke="currentColor"/>}
-    {!mini && <text x={w/2} y={table?h/2:h-5} textAnchor="middle">{table?"Mesa "+item.number:item.kind}</text>}
+    {!mini && <text x={w/2} y={table?h/2:h-5} textAnchor="middle">{item.name || (table?"Mesa "+item.number:item.kind)}</text>}
     {table && !mini && <text className="seatCount" x={w/2} y={h/2+13} textAnchor="middle">{used}/{item.capacity}</text>}
   </g>;
 }
@@ -43,6 +44,7 @@ function outlineLabel({value,label}) {
 
 export default function SeatingPlan({w,save,onBack}){
   const items=objects(w), all=tables(w), room=w.seatingRoom || defaultRoom(items);
+  const [editor,setEditor]=useState(null);
   const [settings,setSettings]=useState(false);
   const [resize,setResize]=useState(null);
   const [config,setConfig]=useState(null),[cap,setCap]=useState(""),[picked,pick]=useState(""),[selected,select]=useState("");
@@ -123,6 +125,11 @@ export default function SeatingPlan({w,save,onBack}){
       select(copy.id);pick("");setResize(null);
     }
   }
+  function openEditor(i,node){
+    if(lock.current)return;
+    const rect=node.getBoundingClientRect();
+    select(i.id);pick("");setEditor({id:i.id,left:rect.right+8,top:rect.top});
+  }
   function assign(id,tableId){try{persist(assignParty(w,id,tableId),"Asignación guardada.");pick("");}catch(e){tell(e.message);}}
   function move(i,x,y){x=Math.round(x);y=Math.round(y);const error=placementError({...i,x,y},room);if(error){tell(error+" Se conservó la posición anterior.");return;}persist({...w,floorPlan:[...items.filter(o=>o.id!==i.id),{...i,x,y}]},"Posición guardada.");}
   function outsideVenue(p){
@@ -158,7 +165,7 @@ export default function SeatingPlan({w,save,onBack}){
   }
   function down(e,i,corner){
     if(busy||gesture.current||e.button!==0)return;
-    e.stopPropagation();svg.current.setPointerCapture(e.pointerId);
+    e.stopPropagation();(i ? e.currentTarget.closest(".floorItem") : svg.current).setPointerCapture(e.pointerId);
     if(i){e.currentTarget.closest(".floorItem")?.focus({preventScroll:true});const p=point(e.clientX,e.clientY);setResize(null);gesture.current={i,p,corner,sx:e.clientX,sy:e.clientY};select(i.id);}
     else gesture.current={pan:true,p:point(e.clientX,e.clientY,svg.current),camera};
   }
@@ -232,7 +239,10 @@ export default function SeatingPlan({w,save,onBack}){
     return <button key={key} draggable onDragStart={e=>startDrag(e,{prototype:key})} disabled={busy} onClick={()=>add(key)}>
       <svg viewBox={`-10 -10 ${x+20} ${y+20}`} aria-hidden="true"><SymbolShape item={proto} mini/></svg><span>{label}{capacity && <small>{cap||capacity} lugares</small>}</span><GripVertical size={12}/></button>;
   }
-  return <section className="floorStudio" onKeyDown={clipboardShortcut}><header><button onClick={onBack}>← Volver al evento</button><div><h2>Plano de mesas</h2><small>{room.width} × {room.depth} m · Salón {(roomShapes[room.shape] || roomShapes.rectangle).replace(/^./,c=>c.toLowerCase())}</small></div>
+  return <section className="floorStudio" onKeyDown={editor ? undefined : clipboardShortcut}>
+    {editor && item && editor.id===item.id && <FloorItemEditor item={item} event={w} room={room} anchor={editor}
+      save={next=>persist(next,"Cambios guardados.")} close={()=>setEditor(null)}/>}
+    <header><button onClick={onBack}>← Volver al evento</button><div><h2>Plano de mesas</h2><small>{room.width} × {room.depth} m · Salón {(roomShapes[room.shape] || roomShapes.rectangle).replace(/^./,c=>c.toLowerCase())}</small></div>
     <div className="floorZoom"><button aria-label="Reducir zoom" onClick={()=>zoom(1/1.25)}><Minus size={16}/></button><output>{Math.round(camera.zoom*100)}%</output><button aria-label="Aumentar zoom" onClick={()=>zoom(1.25)}><Plus size={16}/></button><button aria-label="Encajar plano" onClick={()=>view({zoom:1,x:0,y:0})}><Maximize size={16}/></button></div>
     {w.couple && <strong className="floorEventName" title={w.couple}>{w.couple}</strong>}
     </header>
@@ -246,8 +256,8 @@ export default function SeatingPlan({w,save,onBack}){
       <g ref={world} transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}><g fill="url(#venue-meter-grid)" stroke="#879a89" strokeWidth="2">{room.shape==="circle" ? <circle cx={W/2} cy={H/2} r={W/2}/> : curvedRoom(room.shape) ? <ellipse cx={W/2} cy={H/2} rx={W/2} ry={H/2}/> : <polygon points={boundary(room)}/>}</g>
       {(ghost?[...items.filter(i=>i.id!==ghost.id),ghost]:items).map(i=>{const pos=ghost?.id===i.id?ghost:i;
         const [width,height]=size(pos),[boxW,boxH]=footprint(pos);
-        return <g key={i.id} role="button" tabIndex="0" aria-label={i.kind==="table"?"Mesa "+i.number:i.kind} data-table={i.kind==="table"?i.id:undefined} className={"floorItem"+(selected===i.id?" chosen":"")+(ghost?.id===i.id && ghost.blocked?" blocked":"")}
-        transform={`translate(${pos.x+boxW/2} ${pos.y+boxH/2}) rotate(${pos.angle||0}) translate(${-width/2} ${-height/2})`} onPointerDown={e=>down(e,i)} onKeyDown={e=>{if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={size(i)[0]} height={size(i)[1]} fill="transparent"/><SymbolShape item={i} used={occupied(w,i.id)}/>
+        return <g key={i.id} role="button" tabIndex="0" aria-label={i.name || (i.kind==="table"?"Mesa "+i.number:i.kind)} data-table={i.kind==="table"?i.id:undefined} className={"floorItem"+(selected===i.id?" chosen":"")+(ghost?.id===i.id && ghost.blocked?" blocked":"")}
+        transform={`translate(${pos.x+boxW/2} ${pos.y+boxH/2}) rotate(${pos.angle||0}) translate(${-width/2} ${-height/2})`} onPointerDown={e=>down(e,i)} onDoubleClick={e=>openEditor(i,e.currentTarget)} onKeyDown={e=>{if(e.key==="F2"){e.preventDefault();openEditor(i,e.currentTarget);return;}if(e.key==="Enter"){select(i.id);if(picked&&i.kind==="table")assign(picked,i.id);}const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(step){e.preventDefault();move(i,i.x+step[0],i.y+step[1]);}}}><rect x="0" y="0" width={size(i)[0]} height={size(i)[1]} fill="transparent"/><SymbolShape item={i} used={occupied(w,i.id)}/>
         {selected===i.id && <g transform={`translate(${width/2} 0)`} style={{cursor:"grab"}} onPointerDown={e=>startRotation(e,i)}>
           <title>Arrastra para girar</title><line y1="0" y2="-18" stroke="#326a50" pointerEvents="none"/>
           <circle cy="-19" r="10" fill="transparent"/><circle cy="-19" r="5" stroke="#326a50" strokeWidth="1.6" fill="white"/>
