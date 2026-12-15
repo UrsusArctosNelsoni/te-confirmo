@@ -1,4 +1,4 @@
-import React,{useLayoutEffect,useRef,useState} from "react";
+import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {assignParty,objects,partySize} from "./seating.js";
 import {size,unit,footprint,fits} from "./venue.js";
 
@@ -35,6 +35,14 @@ export default function FloorItemEditor({item,event,room,anchor,save,close}){
     window.addEventListener("resize",position);
     return ()=>{observer.disconnect();window.removeEventListener("resize",position);el.close();};
   },[anchor]);
+  useEffect(()=>{
+    if(busy)return;
+    function dismissOutside(e){
+      if(!dialog.current?.contains(e.target))close();
+    }
+    document.addEventListener("pointerdown",dismissOutside,true);
+    return ()=>document.removeEventListener("pointerdown",dismissOutside,true);
+  },[busy,close]);
   const seated=event.guests.filter(g=>g.tableId===item.id && !removed.includes(g.id));
   const seats=seated.reduce((count,g)=>count+partySize(g),0);
   function dimension(index,value){setDims(previous=>equal?[value,value]:previous.map((n,i)=>i===index?value:n));}
