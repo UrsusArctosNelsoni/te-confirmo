@@ -1,5 +1,5 @@
 import {endingFor,withEnding} from "./message-ending.js";
-import {detailFields,detailValues,detailNotes} from "./event-details.js";
+import {detailFields,detailValues,detailNotes,detailStarters} from "./event-details.js";
 import { eventCopy, customIndex, messageFields, templateOverride } from "./model.js";
 
 export const stages = {
@@ -96,6 +96,11 @@ export function selectTemplate(w, stage, index) {
     templateFavorites: { ...w.templateFavorites, [stage]: [...new Set([index, ...kept])].slice(0, 3) }
   };
 }
+export function catalogEvent(w,stage,index) {
+  if(stage!=="eventDetails" || templateOverride(w,stage,index)!==undefined)return w;
+  return {...w,templateText:{...w.templateText,eventDetails:{...w.templateText?.eventDetails,[index]:detailStarters[index]}}};
+}
+
 export function stageCopy(w,stage,index) {
   const template=stages[stage]?.options?.[index]?.[1];
   if(template===undefined)throw Error("Plantilla inválida.");

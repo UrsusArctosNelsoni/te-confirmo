@@ -21,7 +21,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { templates, customError, invitationEnding, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
-import { stages, selection, stageMessage, favorites, selectTemplate } from "./journey.js";
+import { stages, selection, stageMessage, catalogEvent, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
 const galleryStages = ["invite","thanks","followup","followup2","reminder","eventDetails"];
@@ -366,19 +366,15 @@ export default function Gallery({ w, save, user, Dialog }) {
         normalized(t.name + " " + (templateOverride(w, "invite", t.index) ?? t.text)).includes(normalized(query.trim())),
     );
   const example = w.guests[0] || { name: "María José", seats: 2 };
-  function catalogEvent(index) {
-    if(stage!=="eventDetails" || templateOverride(w,stage,index)!==undefined)return w;
-    return {...w,templateText:{...w.templateText,eventDetails:{...w.templateText?.eventDetails,[index]:detailStarters[index]}}};
-  }
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
-    title, index, body: stageMessage(catalogEvent(index), { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+    title, index, body: stageMessage(catalogEvent(w,stage,index), { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
   })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   const starred = favorites(w, stage);
   const activeIndex = selection(w, stage);
   function cardActions(index, name) {
     const active = index === activeIndex;
     function useTemplate() {
-      const selected=catalogEvent(index);
+      const selected=catalogEvent(w,stage,index);
       if(stage==="eventDetails" && detailError(templateOverride(selected,stage,index) || "",detailValues(w,index))){O(index);return;}
       save(selectTemplate(selected, stage, index));
     }
