@@ -1,6 +1,22 @@
 .eventClock{border:0;padding:0;margin:0;min-width:0}
 .eventClock legend{font:inherit;font-weight:600;padding:0;margin-bottom:.35rem}
-.eventClock>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
-.eventClock select{width:100%;min-width:0}
 .eventLogistics summary{cursor:pointer;font-weight:600}
 .eventLogistics>.formGrid{margin-top:.75rem}
+
+.eventClock>.tcChoice { width:100%; }
+.eventClockPanel {
+  position:fixed; inset:auto; margin:0; box-sizing:border-box;
+  width:min(19rem,calc(100vw - 16px)); max-height:calc(100dvh - 16px); overflow:auto;
+  border:1px solid var(--line); border-radius:14px; padding:12px;
+  background:#fffdf9; color:var(--ink); box-shadow:0 8px 28px #18372a24;
+}
+.eventClockPanel>strong { display:block; font-size:1.25rem; margin-bottom:10px; }
+.eventClockColumns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.eventClockColumns fieldset { min-width:0; margin:0; padding:0; border:0; }
+.eventClockOptions { position:relative; max-height:10rem; overflow:auto; overscroll-behavior:contain; }
+.eventClockOptions label { position:relative; display:block; margin:0; cursor:pointer; }
+.eventClockOptions input { position:absolute; width:1px; height:1px; opacity:0; }
+.eventClockOptions span { display:block; text-align:center; padding:7px 2px; border-radius:6px; }
+.eventClockOptions input:checked+span { background:#244d40; color:white; }
+.eventClockOptions input:focus-visible+span { outline:2px solid #a5653e; outline-offset:-2px; }
+.eventClockPanel footer { display:flex; justify-content:space-between; margin-top:12px; }

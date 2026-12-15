@@ -1,30 +1,56 @@
-import Choice from "./Choice.jsx";
-import React,{useState} from "react";
+import React,{useId,useRef,useState} from "react";
+import {Clock} from "lucide-react";
 import {detailFields,eventDefaults} from "./event-details.js";
 import {clockParts,clockText} from "./event-time.js";
 import "./event-logistics.css";
 
-const empty={hour:"",minute:"",period:""};
+const initialTime={hour:"12",minute:"00",period:"PM"};
 const hours=Array.from({length:12},(_,i)=>String(i+1));
 const minutes=Array.from({length:60},(_,i)=>String(i).padStart(2,"0"));
 const placeholders={iglesia:"Ej. Parroquia de San José",direccion_iglesia:"Calle, número y ciudad",recinto:"Ej. Hacienda Santa Rosa",salida:"Ej. Atrio de la iglesia",mapa:"https://…"};
 
 function TimeField({label,value,onChange}) {
-  const [draft,setDraft]=useState(null);
-  const time=draft?.source===value ? draft.parts : clockParts(value) || empty;
-  function select(key,part) {
-    const next=part ? {...time,[key]:part} : empty;
-    const text=clockText(next);
-    setDraft({source:text,parts:next});
-    onChange(text);
+  const id=useId(), trigger=useRef(null), panel=useRef(null);
+  const [draft,setDraft]=useState(initialTime);
+  const [open,setOpen]=useState(false);
+  function show() {
+    setDraft(clockParts(value) || initialTime);
+    const el=panel.current, rect=trigger.current.getBoundingClientRect();
+    el.showPopover();
+    el.style.left=Math.max(8,Math.min(rect.left,innerWidth-el.offsetWidth-8))+"px";
+    el.style.top=Math.max(8,Math.min(rect.bottom+4,innerHeight-el.offsetHeight-8))+"px";
+    requestAnimationFrame(()=>{
+      for(const input of el.querySelectorAll("input:checked")){
+        const list=input.closest(".eventClockOptions");
+        list.scrollTop=input.parentElement.offsetTop;
+      }
+      el.querySelector("input:checked")?.focus({preventScroll:true});
+    });
   }
-  const started=!!(time.hour || time.minute || time.period);
-  return <fieldset className="eventClock"><legend>{label}</legend><div>
-    {[["hour","Hora",hours],["minute","Minutos",minutes],["period","AM/PM",["AM","PM"]]].map(([key,title,options])=>
-      <Choice key={key} aria-label={label+" · "+title} value={time[key]} required={started} onChange={e=>select(key,e.target.value)}>
-        <option value="">{title}</option>{options.map(v=><option key={v} value={v}>{v}</option>)}
-      </Choice>)}</div>
-    {value && !clockParts(value) && <small>Hora guardada: {value}</small>}
+  function finish(text) {
+    onChange(text);
+    panel.current.hidePopover();
+    trigger.current.focus();
+  }
+  return <fieldset className="eventClock"><legend>{label}</legend>
+    <button className="tcChoice" type="button" ref={trigger} aria-label={label+" · "+(value || "Seleccionar hora")}
+      aria-expanded={open} aria-controls={id} aria-haspopup="dialog"
+      onClick={()=>panel.current.matches(":popover-open")?panel.current.hidePopover():show()}>
+      <span>{value || "Seleccionar hora"}</span><Clock size={18} aria-hidden="true"/>
+    </button>
+    <div className="eventClockPanel" ref={panel} id={id} popover="auto" role="dialog" aria-label={label}
+      onToggle={e=>setOpen(e.currentTarget.matches(":popover-open"))}>
+      <strong>{clockText(draft)}</strong>
+      <div className="eventClockColumns">
+        {[["hour","Hora",hours],["minute","Minutos",minutes],["period","Periodo",["AM","PM"]]].map(([key,title,options])=>
+          <fieldset key={key}><legend>{title}</legend><div className="eventClockOptions">
+            {options.map(part=><label key={part}><input type="radio" name={id+key} value={part}
+              checked={draft[key]===part} onChange={()=>setDraft({...draft,[key]:part})}/><span>{part}</span></label>)}
+          </div></fieldset>)}
+      </div>
+      <footer><button type="button" disabled={!value} onClick={()=>finish("")}>Borrar</button>
+        <button type="button" className="primary" onClick={()=>finish(clockText(draft))}>Listo</button></footer>
+    </div>
   </fieldset>;
 }
 
