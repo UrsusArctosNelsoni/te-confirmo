@@ -167,7 +167,10 @@ export default function SeatingPlan({w,save,onBack}){
     if(busy||gesture.current||e.button!==0)return;
     e.stopPropagation();(i ? e.currentTarget.closest(".floorItem") : svg.current).setPointerCapture(e.pointerId);
     if(i){e.currentTarget.closest(".floorItem")?.focus({preventScroll:true});const p=point(e.clientX,e.clientY);setResize(null);gesture.current={i,p,corner,sx:e.clientX,sy:e.clientY};select(i.id);}
-    else gesture.current={pan:true,p:point(e.clientX,e.clientY,svg.current),camera};
+    else {
+      select("");setResize(null);
+      gesture.current={pan:true,p:point(e.clientX,e.clientY,svg.current),camera};
+    }
   }
   function startRotation(e,i){
     e.stopPropagation();
