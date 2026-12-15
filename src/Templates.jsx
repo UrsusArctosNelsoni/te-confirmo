@@ -21,7 +21,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { templates, customError, invitationEnding, invite, mediaFor, templateOverride, eventCopy, dateLabel } from "./model.js";
-import { stages, selection, stageMessage, catalogEvent, favorites, selectTemplate } from "./journey.js";
+import { stages, selection, stageMessage, previewBody, catalogEvent, favorites, selectTemplate } from "./journey.js";
 import { db } from "./store.js";
 
 const galleryStages = ["invite","thanks","followup","followup2","reminder","eventDetails"];
@@ -367,7 +367,7 @@ export default function Gallery({ w, save, user, Dialog }) {
     );
   const example = w.guests[0] || { name: "María José", seats: 2 };
   const stageOptions = (stages[stage].options || []).map(([title], index) => ({
-    title, index, body: stageMessage(catalogEvent(w,stage,index), { ...example, confirmed: example.confirmed || example.seats }, stage, index).body,
+    title, index, body: previewBody(w, { ...example, confirmed: example.confirmed || example.seats }, stage, index),
   })).filter(({ title, body, index }) => (group === "Todas" || stageStyles[index] === group) && normalized(title + " " + body).includes(normalized(query.trim())));
   const starred = favorites(w, stage);
   const activeIndex = selection(w, stage);

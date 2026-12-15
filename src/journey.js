@@ -123,3 +123,7 @@ export function stageMessage(w, g, stage, index = selection(w, stage)) {
   ].filter(Boolean) : [];
   return { body: [body, ...logistics].join("\n"), values };
 }
+
+export function previewBody(event,guest,stage,index) {
+  return stageMessage(catalogEvent(event,stage,index),guest,stage,index).body;
+}
