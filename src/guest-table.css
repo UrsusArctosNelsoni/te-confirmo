@@ -66,3 +66,18 @@
 .guestViewControls>[role="group"] button { min-width:var(--control-height); }
 .guestViewControls span { font-variant-numeric:tabular-nums; }
 .guestViewControls .tcChoice { width:6rem; flex:none; }
+
+
+.guestGrid .compactGuestTable {
+  font-size: max(.875rem, calc(.875rem + .125rem * var(--guest-density)));
+  line-height: 1.25;
+}
+.compactGuestTable :is(td,th) {
+  padding-block: calc(1px + 11px * var(--guest-density));
+  padding-inline: calc(4px + 6px * var(--guest-density));
+}
+.compactGuestTable .state { padding-block: calc(1px + 4px * var(--guest-density)); }
+@media (hover:hover) and (pointer:fine) {
+  .compactGuestTable .guestTrashZone { min-height: calc(20px + 20px * var(--guest-density)); }
+  .guestGrid .compactGuestTable .guestTrash { padding-block: calc(1px + 7px * var(--guest-density)); }
+}
