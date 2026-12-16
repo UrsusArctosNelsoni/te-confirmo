@@ -1,4 +1,4 @@
-.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestGrid .tableWrap{overflow:auto}.guestGrid table{min-width:760px}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
+.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestGrid .tableWrap{overflow:auto;min-width:0;container-type:inline-size}.guestGrid table{min-width:760px}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
 
 .guestDraft > td {background:#f1f2ee}
 .guestGrid .guestCellEditor,.guestGrid .guestSeatPicker {display:block;width:100%;min-width:0;background:transparent;border:0;border-radius:0;box-shadow:none;color:inherit;padding:.35rem 0;font:inherit}
@@ -43,10 +43,15 @@
   font-family: inherit; font-size: .8rem; font-weight: 400;
 }
 .guestGrid th:has(.guestColumnFilter) { min-width: 5rem; }
-.guestDiet { display: block; max-width: 14ch; overflow-wrap: anywhere; }
+.guestGrid :is(th,td) { white-space:nowrap; }
+.guestGrid table {
+  --guest-base-font: clamp(.875rem, 1.2cqi, 1rem);
+  font-size: var(--guest-base-font);
+}
 
 .guestPhone small {display:block;font-size:.75rem;}
-.phoneWarning {color:#895421;white-space:normal;max-width:26ch;}
+.phoneWarning {color:#895421;}
+.guestPhone .phoneWarning {display:inline;margin-inline-start:.4em;white-space:nowrap;}
 .phoneRegion {color:var(--muted);}
 
 .guestGrid .inlineGuestEdit .dialCode select{width:100%}
@@ -69,7 +74,7 @@
 
 
 .guestGrid .compactGuestTable {
-  font-size: max(.875rem, calc(.875rem + .125rem * var(--guest-density)));
+  font-size: calc(.875rem + (var(--guest-base-font) - .875rem) * var(--guest-density));
   line-height: 1.25;
 }
 .compactGuestTable :is(td,th) {
