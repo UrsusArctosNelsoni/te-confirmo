@@ -2,7 +2,7 @@ import {guestChoices, surveyReplies, surveyReplyFor} from "./guest-choices.js";
 import GuestChoiceDemo from "./GuestChoiceDemo.jsx";
 import {thanksClosings,endings,endingFor,defaultEnding,withEnding} from "./message-ending.js";
 import {LogisticsField} from "./EventLogistics.jsx";
-import {detailFields,detailValues,detailNotes,detailError,detailStarters} from "./event-details.js";
+import {detailFields,detailValues,detailNotes,detailError,detailStarters,mapButtonCopy,mapLink,validMap} from "./event-details.js";
 import EventDetailContent from "./EventDetailContent.jsx";
 import Choice from "./Choice.jsx";
 import "./template-choices.css";
@@ -118,13 +118,15 @@ function TemplateArtwork({ w, media, index }) {
 function Editor({ w, stage, index, save, user, close, Dialog }) {
   const isInvite = stage === "invite";
   const isDetails = stage === "eventDetails";
+  const hasMap=isDetails || stage==="reminder";
+  const [reminderMap,setReminderMap]=useState(()=>mapLink(w,"reminder",index));
   const savedDetails = w.eventDetailContent?.[index];
   const [address, setAddress] = useState(savedDetails?.address ?? "");
   const [fields,setFields]=useState(savedDetails?.fields || {});
   const [transport,setTransport]=useState(()=>detailNotes(w,index)[0] || "");
   const [tips,setTips]=useState(()=>detailNotes(w,index)[1] || "");
   const standard = isDetails ? detailStarters[index] : eventCopy(w, isInvite ? templates[index][1] : stages[stage].options[index][1]);
-  const [copy, setCopy] = useState(() => templateOverride(w, stage, index) ?? standard);
+  const [copy, setCopy] = useState(() => {const initial=templateOverride(w,stage,index) ?? standard;return hasMap ? mapButtonCopy(initial,mapLink(w,stage,index)) : initial;});
   const choices=endings[stage];
   const [ending,setEnding]=useState(()=>endingFor(w,stage,index));
   const [custom,setCustom]=useState(()=>Boolean(ending && !choices.includes(ending)));
@@ -134,7 +136,8 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
   const complete=withEnding(copy,ending);
   const info={...savedDetails,address,fields,transport:transport===(w.arrivalTransport || "") ? undefined : transport,tips:tips===(w.arrivalTips || "") ? undefined : tips};
   const fieldValues=detailValues({...w,eventDetailContent:{...w.eventDetailContent,[index]:info}},index);
-  const copyError = customError(stage,copy) || (ending!==defaultEnding(stage) && customError(stage,complete)) || (isDetails && detailError(complete,fieldValues));
+  const attachedMap=isDetails ? fieldValues.mapa || "" : reminderMap;
+  const copyError = (hasMap && attachedMap.trim() && !validMap(attachedMap.trim()) && "Escribe un enlace válido al mapa.") || customError(stage,copy) || (ending!==defaultEnding(stage) && customError(stage,complete)) || (isDetails && detailError(complete,fieldValues));
   const stageText = { ...w.templateText?.[stage] };
   if (isDetails || copy !== standard || templateOverride({...w, templateText: undefined}, stage, index)) stageText[index] = copy;
   else delete stageText[index];
@@ -154,6 +157,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
     ...(isInvite ? { design: index, templateMedia: media === initialMedia ? w.templateMedia : { ...w.templateMedia, [index]: media } }
       : { messageStyles: { ...w.messageStyles, [stage]: index } }),
     ...(isDetails && {eventDetailContent: {...w.eventDetailContent, [index]: {...info, media}}}),
+    ...(stage==="reminder" && {reminderMaps:{...w.reminderMaps,[index]:reminderMap}}),
     ...(stage==="thanks" && {surveyReplies:{...w.surveyReplies,[index]:surveyReply}}),
     templateEndings:{...w.templateEndings,[stage]:closingText},
     templateText: {...w.templateText, [stage]:stageText},
@@ -243,7 +247,8 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
             </label>
             {surveyReply && <div className="tcClosingPreview" role="status"><small>Después de la última respuesta</small><p>{surveyReply}</p></div>}
           </>}
-          {isDetails && Object.keys(detailFields).filter(key=>complete.includes("{"+key+"}")).map(key=>
+          {hasMap && <LogisticsField field="mapa" value={attachedMap} onChange={value=>isDetails?setFields({...fields,mapa:value}):setReminderMap(value)}/>}
+          {isDetails && Object.keys(detailFields).filter(key=>key!=="mapa" && complete.includes("{"+key+"}")).map(key=>
             <LogisticsField key={key} field={key} value={fieldValues[key]} onChange={value=>setFields({...fields,[key]:value})}/>)} 
           {isDetails && <details><summary>Indicaciones adicionales</summary>
             <label>Transporte<input value={transport} onChange={e=>setTransport(e.target.value)}/></label>
@@ -325,7 +330,7 @@ function Editor({ w, stage, index, save, user, close, Dialog }) {
         onClick={async () => {
           setBusy(true);
           try {
-            if (await save(isInvite ? {...draft,design:w.design} : {...w,...(stage==="thanks" && {surveyReplies:draft.surveyReplies}),templateEndings:draft.templateEndings,templateText:draft.templateText,...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
+            if (await save(isInvite ? {...draft,design:w.design} : {...w,...(stage==="thanks" && {surveyReplies:draft.surveyReplies}),templateEndings:draft.templateEndings,templateText:draft.templateText,...(stage==="reminder" && {reminderMaps:draft.reminderMaps}),...(isDetails && {eventDetailContent: draft.eventDetailContent})})) close();
             else
               setError(
                 "No se pudo guardar. Prueba con un archivo más pequeño o un enlace.",
@@ -375,7 +380,7 @@ export default function Gallery({ w, save, user, Dialog }) {
     const active = index === activeIndex;
     function useTemplate() {
       const selected=catalogEvent(w,stage,index);
-      if(stage==="eventDetails" && detailError(templateOverride(selected,stage,index) || "",detailValues(w,index))){O(index);return;}
+      if(stage==="eventDetails" && detailError(mapButtonCopy(templateOverride(selected,stage,index) || ""),detailValues(w,index))){O(index);return;}
       save(selectTemplate(selected, stage, index));
     }
     return <div className="sectionTop templateActions">

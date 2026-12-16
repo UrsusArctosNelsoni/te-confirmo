@@ -27,7 +27,7 @@ function read(node) {
 
 export default function MessageEditor({stage,value,change,error,original,onReset}) {
   const root = useRef(null), saved = useRef(null), dragging = useRef(null), last = useRef(null);
-  const id = useId(), fields = customFields[stage];
+  const id = useId(), fields = React.useMemo(()=>customFields[stage].filter(key=>key!=="mapa"),[stage]);
   const [resetVersion,setResetVersion]=useState(0);
   useLayoutEffect(() => {
     if (last.current === value) return;

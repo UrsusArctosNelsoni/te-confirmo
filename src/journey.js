@@ -1,5 +1,5 @@
 import {endingFor,withEnding} from "./message-ending.js";
-import {detailFields,detailValues,detailNotes,detailStarters} from "./event-details.js";
+import {detailFields,detailValues,detailNotes,detailStarters,mapButtonCopy,mapLink,eventDefaults} from "./event-details.js";
 import { eventCopy, customIndex, messageFields, templateOverride } from "./model.js";
 
 export const stages = {
@@ -104,11 +104,13 @@ export function catalogEvent(w,stage,index) {
 export function stageCopy(w,stage,index) {
   const template=stages[stage]?.options?.[index]?.[1];
   if(template===undefined)throw Error("Plantilla inválida.");
-  return withEnding(templateOverride(w,stage,index) ?? eventCopy(w,template),endingFor(w,stage,index));
+  const copy=withEnding(templateOverride(w,stage,index) ?? eventCopy(w,template),endingFor(w,stage,index));
+  return stage==="eventDetails" || stage==="reminder" ? mapButtonCopy(copy,mapLink(w,stage,index)) : copy;
 }
 export function stageMessage(w, g, stage, index = selection(w, stage)) {
   const fields = messageFields(w, g, stage);
   if(stage==="eventDetails") Object.assign(fields,detailValues(w,index));
+  if(stage==="reminder")fields.ubicacion=eventDefaults(w).recinto || w.venue || "el recinto del evento";
   const values = [];
   const body = stageCopy(w,stage,index).replace(/\{(\w+)\}/g, (_, key) => {
     if (stage==="eventDetails" && key in detailFields && !fields[key]) return "["+detailFields[key]+"]";

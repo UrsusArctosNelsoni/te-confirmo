@@ -1,5 +1,5 @@
 import {endingFor,defaultEnding,withEnding} from "../src/message-ending.js";
-import {detailNotes,detailValues,detailError,detailMap} from "../src/event-details.js";
+import {detailNotes,detailValues,detailError,mapLink,validMap} from "../src/event-details.js";
 import {slotIndex} from "../src/flow.js";
 import { stageCopy,stageMessage } from "../src/journey.js";
 import {
@@ -92,7 +92,7 @@ export function payload(w, g, kind) {
     const logistics = [
       transport && "Transporte: "+transport,
       tips && "Recomendaciones: "+tips,
-      address && address+" · https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)
+      address
     ].filter(Boolean).join(" · ");
     const key = media.kind + (logistics ? "_details" : "");
     const variants = JSON.parse(process.env.META_EVENT_DETAILS_TEMPLATES || "[]")[index];
@@ -100,19 +100,8 @@ export function payload(w, g, kind) {
     const ending=endingFor(w,"eventDetails",index);
     if(detailError(stageCopy(w,"eventDetails",index),detailValues(w,index)))throw Error("Revisa los datos en Detalles del evento.");
     name = ending ? approvedCustom(w,"eventDetails",key,stageCopy(w,"eventDetails",index),ending) : edited ? approvedCustom(w,"eventDetails",key,edited) : variants?.[key];
-    const message=stageMessage(w,g,"eventDetails",index);
-    const map=detailMap(w,index,message.body);
-    const buttons=JSON.parse(process.env.META_EVENT_MAP_BUTTONS || "{}")[name];
-    values=message.values;
-    if(map && buttons){
-      const destination=new URL(map);
-      const button=buttons.find(({prefix})=>destination.origin===new URL(prefix).origin && map.startsWith(prefix) && map.length>prefix.length);
-      if(!button?.name)throw Error("El enlace no coincide con el botón de mapa aprobado para esta plantilla.");
-      name=button.name;
-      values=values.map(value=>String(value).replaceAll(map,"Ver mapa"));
-      if(logistics)values.push([transport && "Transporte: "+transport,tips && "Recomendaciones: "+tips,address].filter(Boolean).join(" · "));
-      extras.push({type:"button",sub_type:"url",index:"0",parameters:[{type:"text",text:map.slice(button.prefix.length)}]});
-    } else if (logistics) values.push(logistics);
+    values=stageMessage(w,g,"eventDetails",index).values;
+    if(logistics)values.push(logistics);
     if (media.kind !== "none") {
       if (!["document","image"].includes(media.kind) || new URL(media.url).protocol !== "https:") throw Error("Revisa el archivo de detalles del evento.");
       extras.push({type:"header",parameters:[{type:media.kind,[media.kind]:{link:media.url}}]});
@@ -132,6 +121,18 @@ export function payload(w, g, kind) {
     values = stageMessage(w, g, stage, index).values;
   }
   if (!name) throw Error("Falta una plantilla aprobada.");
+  if (kind === "eventDetails" || kind === "directions") {
+    const stage = kind === "directions" ? "reminder" : "eventDetails";
+    const map = mapLink(w,stage,slotIndex(w,stage));
+    if (map) {
+      if (!validMap(map)) throw Error("Escribe un enlace válido al mapa.");
+      const variants = JSON.parse(process.env.META_EVENT_MAP_BUTTONS || "{}")[name] || [];
+      const button = variants.find(({prefix}) => validMap(prefix) && new URL(map).origin === new URL(prefix).origin && map.startsWith(prefix) && map.length > prefix.length);
+      if (!button?.name) throw Error("Configura una plantilla aprobada con botón Ver mapa para este enlace.");
+      name = button.name;
+      extras.push({type:"button",sub_type:"url",index:"0",parameters:[{type:"text",text:map.slice(button.prefix.length)}]});
+    }
+  }
   return {
     messaging_product: "whatsapp",
     to: g.phone.replace("+", ""),

@@ -4,7 +4,7 @@ export const detailFields = {
   salida:"Punto de salida del transporte", hora_salida:"Hora de salida del transporte",
 };
 
-export const detailStarters = [
+const originalStarters = [
   "Hola, {nombre}. Nos vemos el {fecha} a las {hora_misa} en {iglesia}, en {direccion_iglesia}. Después de la misa te esperamos a las {hora_recepcion} en {recinto} para el banquete. Aquí tienes el mapa: {mapa}. ¡Qué alegría compartir este día contigo!",
   "{nombre}, tendremos transporte de la iglesia al banquete. Al terminar la misa, acércate a {salida}. El autobús sale a las {hora_salida} rumbo a {recinto}. ¡Nos vemos pronto!",
   "Hola, {nombre}. Te esperamos el {fecha} en {recinto}. La recepción comienza a las {hora_recepcion}. Guarda la ubicación para el camino: {mapa}.",
@@ -18,6 +18,8 @@ export const detailStarters = [
   "¡Nos vemos pronto, {nombre}! Te esperamos en {recinto} a las {hora_recepcion}. Gracias por acompañarnos en este día tan especial.",
   "{nombre}, aquí tienes la ubicación de {recinto} para el {fecha}: {mapa}. La recepción empieza a las {hora_recepcion}. ¡Buen viaje!"
 ];
+
+export const detailStarters = originalStarters.map(copy=>mapButtonCopy(copy));
 
 export function eventDefaults(event,address=event.address) {
   const legacyVenue=event.address===undefined && event.venue!==event.city ? event.venue || "" : "";
@@ -43,9 +45,23 @@ export function detailNotes(event,index) {
   return [content?.transport ?? event.arrivalTransport,content?.tips ?? event.arrivalTips];
 }
 
-export function detailMap(event,index,body) {
-  const map=detailValues(event,index).mapa?.trim();
-  if(map && body.includes(map) && /^https?:\/\//i.test(map))return map;
-  const address=event.eventDetailContent?.[index]?.address?.trim();
-  return address ? "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address) : "";
+export function mapLink(event,stage,index) {
+  if(stage==="eventDetails")return (detailValues(event,index).mapa || "").trim();
+  if(stage==="reminder")return (event.reminderMaps?.[index] ?? eventDefaults(event).mapa ?? "").trim();
+  return "";
+}
+
+export function validMap(link) {
+  try {return ["https:","http:"].includes(new URL(link).protocol);} catch {return false;}
+}
+
+// Older saved messages can still contain the inline map token.
+export function mapButtonCopy(copy,link="") {
+  const body=link ? copy.replaceAll(link,"{mapa}") : copy;
+  return body
+    .replace(/(?:Aquí tienes el mapa|Guarda la ubicación para el camino|Aquí puedes consultar la ruta):\s*\{mapa\}\.?\s*/gi,"")
+    .replace(" en este mapa: {mapa}", "")
+    .replace(/\s*:\s*\{mapa\}/g,"")
+    .replace(/\{mapa\}\.?/g,"")
+    .replace(/ +([.,!])/g,"$1").trim();
 }
