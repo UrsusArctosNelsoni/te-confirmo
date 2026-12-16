@@ -265,7 +265,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
         <button type="button" aria-label="Aumentar zoom" disabled={zoom>=150} onClick={()=>setZoom(zoom+10)}>+</button>
       </div>
     </div>
-    <div className="tableWrap"><table className={zoom < 100 ? "compactGuestTable" : undefined} style={{zoom:Math.max(1,zoom/100),"--guest-density":(zoom-50)/50}}><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} className={key==="status"?"guestStatusColumn":undefined} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
+    <div className="tableWrap"><table className={zoom < 100 ? "compactGuestTable" : undefined} style={{"--guest-magnification":Math.max(1,zoom/100),"--guest-density":(zoom-50)/50}}><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} className={key==="status"?"guestStatusColumn":undefined} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button>{columnFilter(key,label)}</th>)}<th scope="col">Acciones</th></tr></thead>
     <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
       {["given","family","phone"].map((key,i) => <td key={key}>
@@ -295,8 +295,8 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
         title={key==="diet" && g.diet ? g.diet : editable?"Clic para editar":undefined}
         onClick={editable?e=>startEdit(g,key,e.currentTarget):undefined}
         onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key,e.currentTarget);}}:undefined}>
-        {key==="diet"?<span className="guestDiet">{g.diet}</span>:key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
-          key==="given"?<strong>{g.given}</strong>:key==="phone"?<GuestPhone guest={g}/>:g[key]??""}
+        <div className="guestValue"><span style={{"--word-length": Math.max(1,...String(g[key] ?? "").split(/\s+/).map(word=>word.length))}}>{key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
+          key==="given"?<strong>{g.given}</strong>:key==="phone"?<GuestPhone guest={g}/>:g[key]??""}</span></div>
       </td>;})}<td><div className="guestRowActions"><button type="button" className="guestName" aria-label={"Detalles de "+g.name} title="Detalles del invitado" onClick={()=>edit(g.original)}><User size={15}/></button>{trash("Eliminar a "+g.name,()=>removeGuest(g.original))}</div></td>
     </tr>)}</tbody></table></div>
     {!rows.length && <p>{w.guests.length?"No hay coincidencias.":"Agrega un invitado o importa tu lista."}</p>}

@@ -1,4 +1,4 @@
-.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestGrid .tableWrap{overflow:auto;min-width:0;container-type:inline-size}.guestGrid table{min-width:760px}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
+.guestGrid{display:grid;gap:1rem;min-width:0;margin-top:1rem}.guestGrid .tableWrap{overflow:auto;min-width:0;container-type:inline-size}.guestGrid table{width:100%;min-width:0;table-layout:fixed}.guestGrid th button{background:transparent;border:0;font:inherit;padding:.35rem 0;white-space:nowrap}.guestGrid td input{min-width:6rem;width:100%}.guestGrid td input[type=number]{min-width:4rem}.guestGrid form:empty{display:none}
 
 .guestDraft > td {background:#f1f2ee}
 .guestGrid .guestCellEditor,.guestGrid .guestSeatPicker {display:block;width:100%;min-width:0;background:transparent;border:0;border-radius:0;box-shadow:none;color:inherit;padding:.35rem 0;font:inherit}
@@ -43,10 +43,10 @@
   font-family: inherit; font-size: .8rem; font-weight: 400;
 }
 .guestGrid th:has(.guestColumnFilter) { min-width: 5rem; }
-.guestGrid :is(th,td) { white-space:nowrap; }
+.guestGrid :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
 .guestGrid table {
   --guest-base-font: clamp(.875rem, 1.2cqi, 1rem);
-  font-size: var(--guest-base-font);
+  font-size: calc(var(--guest-base-font) * var(--guest-magnification,1));
 }
 
 .guestPhone small {display:block;font-size:.75rem;}
@@ -86,3 +86,27 @@
   .compactGuestTable .guestTrashZone { min-height: calc(20px + 20px * var(--guest-density)); }
   .guestGrid .compactGuestTable .guestTrash { padding-block: calc(1px + 7px * var(--guest-density)); }
 }
+
+/* Give names, phones and dietary notes more of the available table width. */
+.guestGrid th:nth-child(1) {width:9%}
+.guestGrid th:nth-child(2) {width:11%}
+.guestGrid th:nth-child(3) {width:15%}
+.guestGrid th:nth-child(4), .guestGrid th:nth-child(5) {width:6%}
+.guestGrid th:nth-child(6) {width:11%}
+.guestGrid th:nth-child(7) {width:10%}
+.guestGrid th:nth-child(8) {width:8%}
+.guestGrid th:nth-child(9) {width:11%}
+.guestGrid th:nth-child(10) {width:7%}
+.guestGrid th:last-child {width:6%}
+.guestGrid table :is(td,th) {box-sizing:border-box;min-width:0;padding-inline:clamp(1px,.45cqi,8px)}
+.guestValue {container-type:inline-size}
+.guestValue > span {
+  font-size:clamp(min(.75rem,1em),calc(160cqi / var(--word-length)),1em);
+}
+.guestGrid th button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.guestGrid .guestRowActions {flex-wrap:wrap;gap:2px}
+.guestGrid .guestTrashZone {min-width:0;max-width:100%}
+.guestGrid .guestTrash,.guestGrid .guestSave {max-width:100%;padding-inline:2px;overflow-wrap:anywhere}
+.guestGrid .guestValue .state {display:inline;white-space:normal;box-decoration-break:clone}
+.guestPhone .phoneWarning {white-space:normal}
+.guestGrid td :is(input,.guestSeatPicker,.guestCellEditor,.inlineGuestEdit) {min-width:0;max-width:100%;box-sizing:border-box}
