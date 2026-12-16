@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:codespace": "bash scripts/codespace-preview.sh",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test scripts/*.test.js",
