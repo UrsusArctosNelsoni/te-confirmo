@@ -58,9 +58,11 @@
 .guestViewControls, .guestViewControls>label, .guestViewControls>[role="group"] {
   display:flex; align-items:center; gap:.5rem;
 }
-.guestViewControls { flex-wrap:wrap; gap:.6rem 1rem; }
+.guestViewControls { --control-height:2.75rem; flex-wrap:wrap; gap:.6rem 1rem; }
+.guestViewControls > label { flex-direction:row; margin:0; white-space:nowrap; }
+.guestViewControls > [role="group"] { white-space:nowrap; }
 .guestViewControls>[aria-label="Zoom de la tabla"] { margin-inline-start:auto; }
-.guestViewControls button { min-height:2.5rem; }
-.guestViewControls>[role="group"] button { min-width:2.5rem; }
+.guestViewControls button { box-sizing:border-box; height:var(--control-height); min-height:var(--control-height); padding-block:0; }
+.guestViewControls>[role="group"] button { min-width:var(--control-height); }
 .guestViewControls span { font-variant-numeric:tabular-nums; }
-.guestViewControls .tcChoice { min-width:6rem; }
+.guestViewControls .tcChoice { width:6rem; flex:none; }
