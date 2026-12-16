@@ -54,3 +54,13 @@
 .guestGrid th.guestStatusColumn {min-width:9rem}
 .guestGrid .tcChoice:has(.state) {gap:.35rem;padding-inline:.45rem}
 .guestGrid .tcChoice .state,.tcMenu .state {display:inline-block;white-space:nowrap;vertical-align:middle}
+
+.guestViewControls, .guestViewControls>label, .guestViewControls>[role="group"] {
+  display:flex; align-items:center; gap:.5rem;
+}
+.guestViewControls { flex-wrap:wrap; gap:.6rem 1rem; }
+.guestViewControls>[aria-label="Zoom de la tabla"] { margin-inline-start:auto; }
+.guestViewControls button { min-height:2.5rem; }
+.guestViewControls>[role="group"] button { min-width:2.5rem; }
+.guestViewControls span { font-variant-numeric:tabular-nums; }
+.guestViewControls .tcChoice { min-width:6rem; }

@@ -32,6 +32,9 @@ async function campaign(id, payload) {
 }
 
 export default function GuestTable({ w, save, cloud, notify, reload, packages, edit, phoneGuest, clearPhoneGuest }) {
+  const [pageSize,setPageSize]=useState(25);
+  const [page,setPage]=useState(0);
+  const [zoom,setZoom]=useState(100);
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState({ key:"", dir:1 }), [draft, setDraft] = useState(null), [error, setError] = useState("");
   const [ledger, setLedger] = useState(null), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
@@ -87,7 +90,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
   function columnFilter(key,label) {
     const props = {
       className:"guestColumnFilter", "aria-label":"Filtrar por "+label,
-      value:filters[key] || "", onChange:e=>setFilters({...filters,[key]:e.target.value})
+      value:filters[key] || "", onChange:e=>{setPage(0);setFilters({...filters,[key]:e.target.value});}
     };
     if (options[key]) return <Choice {...props} menuWidth={190} renderLabel={key==="status" ? statusLabel : undefined}><option value="">Todos</option>
       {options[key].map(([v,text])=><option key={v} value={v}>{text}</option>)}</Choice>;
@@ -96,6 +99,16 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       placeholder={numeric?"N.º":key==="phone"?"Tel. o correo":"Buscar"}/>;
   }
   if (sort.key) rows.sort((a,b) => sort.dir * collator.compare(String(a[sort.key] ?? ""),String(b[sort.key] ?? "")));
+  const limit=pageSize || Math.max(1,rows.length);
+  const lastPage=Math.max(0,Math.ceil(rows.length/limit)-1);
+  const currentPage=Math.min(page,lastPage);
+  const start=currentPage*limit;
+  const visibleRows=rows.slice(start,start+limit);
+  useEffect(()=>{
+    if(!phoneGuest)return;
+    const index=rows.findIndex(row=>row.id===phoneGuest);
+    if(index>=0)setPage(Math.floor(index/limit));
+  },[phoneGuest]);
   const committing=useRef(false);
   function startEdit(row,key,target){
     if(busy)return;
@@ -187,7 +200,7 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
     Object.assign(g,parts,{city:draft.city.trim(),diet:draft.diet.trim(),firstSurname:draft.family ? parts.firstSurname : "", name:[draft.given.trim(),draft.family.trim()].filter(Boolean).join(" ")});
     setBusy(true);
     try { if (await save({...w,guests:[g,...w.guests]})) {
-      setDraft(null); setError(""); setFilters({}); setSort({key:"",dir:1});
+      setDraft(null); setError(""); setPage(0); setFilters({}); setSort({key:"",dir:1});
     } } finally { setBusy(false); }
   }
   async function removeGuest(g) {
@@ -222,12 +235,27 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <button disabled={busy || !targets.length} onClick={() => setConfirm(true)}>Enviar pendientes ({targets.length})</button>
       <small>{remaining == null ? "Consultando saldo…" : remaining+" invitaciones disponibles"}</small>
       <button onClick={async()=>{await reload(); await refresh();}}>Actualizar</button>
-      {Object.values(filters).some(Boolean) && <button onClick={()=>setFilters({})}>Limpiar filtros</button>}
+      {Object.values(filters).some(Boolean) && <button onClick={()=>{setPage(0);setFilters({});}}>Limpiar filtros</button>}
       {remaining === 0 && <button onClick={packages}>Ver paquete</button>}
     </div>
     {confirm && <div className="actions"><span>{cloud ? "Confirmo que tengo permiso para contactar a" : "Simular el envío a"} {targets.length} destinatarios pendientes.</span>
       <button disabled={busy || !targets.length} onClick={send}>{cloud ? "Confirmar y programar" : "Simular envío"}</button><button disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button></div>}
-    <div className="tableWrap"><table><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} className={key==="status"?"guestStatusColumn":undefined} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
+    <div className="guestViewControls">
+      <label>Invitados por página <Choice aria-label="Invitados por página" value={String(pageSize)} onChange={e=>{setPageSize(Number(e.target.value));setPage(0);}}>
+        {[25,50,75,100,0].map(n=><option key={n} value={String(n)}>{n || "Todos"}</option>)}
+      </Choice></label>
+      <div role="group" aria-label="Paginación">
+        <button type="button" aria-label="Página anterior" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>‹</button>
+        <span aria-live="polite">{rows.length?start+1:0}–{Math.min(start+limit,rows.length)} de {rows.length}</span>
+        <button type="button" aria-label="Página siguiente" disabled={currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>›</button>
+      </div>
+      <div role="group" aria-label="Zoom de la tabla">
+        <button type="button" aria-label="Reducir zoom" disabled={zoom<=50} onClick={()=>setZoom(zoom-10)}>−</button>
+        <span aria-live="polite">{zoom}%</span>
+        <button type="button" aria-label="Aumentar zoom" disabled={zoom>=150} onClick={()=>setZoom(zoom+10)}>+</button>
+      </div>
+    </div>
+    <div className="tableWrap"><table style={{zoom:zoom/100}}><thead><tr>{columns.map(([key,label])=><th scope="col" key={key} className={key==="status"?"guestStatusColumn":undefined} aria-sort={sort.key===key ? sort.dir===1 ? "ascending":"descending":"none"}>
       <button type="button" onClick={()=>setSort({key,dir:sort.key===key ? -sort.dir:1})}>{label} {sort.key===key ? sort.dir===1 ? "↑":"↓":"↕"}</button>{columnFilter(key,label)}</th>)}<th scope="col">Acciones</th></tr></thead>
     <tbody>{draft && <><tr className="guestDraft" onKeyDown={e=>{if(e.key==="Enter" && e.target.tagName==="INPUT"){e.preventDefault();void add();}}}>
       {["given","family","phone"].map((key,i) => <td key={key}>
@@ -249,14 +277,13 @@ export default function GuestTable({ w, save, cloud, notify, reload, packages, e
       <td><div className="guestRowActions"><button type="button" className="guestSave" onClick={add} disabled={busy}>Guardar</button>
         {trash("Descartar nuevo invitado",()=>{setDraft(null);setError("");})}</div></td>
     </tr>{error && <tr className="guestDraft"><td colSpan={columns.length+1}><strong role="alert">{error}</strong></td></tr>}</>}
-    {rows.map(g=><tr key={g.id}>{columns.map(([key,label])=>{
+    {visibleRows.map(g=><tr key={g.id}>{columns.map(([key,label])=>{
       if(cell?.id===g.id && cell.key===key)return <td key={key}>{cellEditor(g,key,label)}</td>;
       const editable=key!=="delivery";
       return <td key={key} className={[key==="phone"?"guestPhone":"",editable?"editableGuestCell":""].join(" ")}
         tabIndex={editable?0:undefined} aria-label={editable?label+" de "+g.name:undefined}
-        title={key==="diet" && g.diet ? g.diet : editable?"Doble clic para editar":undefined}
-        onDoubleClick={editable?e=>startEdit(g,key,e.currentTarget):undefined}
-        onPointerUp={editable?e=>{if(e.pointerType==="touch")startEdit(g,key,e.currentTarget);}:undefined}
+        title={key==="diet" && g.diet ? g.diet : editable?"Clic para editar":undefined}
+        onClick={editable?e=>startEdit(g,key,e.currentTarget):undefined}
         onKeyDown={editable?e=>{if(e.key==="Enter"||e.key==="F2"){e.preventDefault();startEdit(g,key,e.currentTarget);}}:undefined}>
         {key==="diet"?<span className="guestDiet">{g.diet}</span>:key==="table"?(g.table?"Mesa "+g.table:""):key==="status"?<span className={"state "+g.status}>{g.status}</span>:
           key==="given"?<strong>{g.given}</strong>:key==="phone"?<>{displayPhone(g.phone)}<small className={g.phoneCheck.error || !sendablePhone(g) ? "phoneWarning":"phoneRegion"}>{g.phoneCheck.error ? "⚠ "+g.phoneCheck.error : !sendablePhone(g) ? "⚠ Revisa y guarda el número internacional." : g.phoneCheck.label}</small></>:g[key]??""}
